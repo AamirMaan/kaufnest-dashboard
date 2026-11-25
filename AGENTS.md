@@ -459,6 +459,8 @@ owns it. Current shared locations:
 - `src/store/{store.ts,hooks.ts,StoreProvider.tsx}` + `src/store/slices/{auditLogsSlice,currentUserSlice}`
   — `auditLogsSlice` is written to by every CRUD feature; `currentUserSlice` is
   read directly by Sales/Expenses/Purchases for role checks
+- `src/store/slices/moneyAccountsSlice` + `src/lib/utils/moneyAccounts.ts` — shared money-accounts state (items, balances) and client-safe helpers (kind labels, "Paid from" options/defaults, `parseBalances`); read by Accounts, Expenses and Purchases
+- `src/components/accounts/useMoneyAccounts.ts` — hook that loads the accounts once (gated on `accounts` access) and exposes `nameOf`
 - `src/lib/*` — Supabase clients, `utils/{audit,currency,date,filters,permissions,generateInvoice,fetchAllRows,activeAccounts,integrationErrors,platformAccounts}`
   (`activeAccounts` = which connected eBay/Amazon accounts the plan cap leaves active; `integrationErrors` = client-safe `INTEGRATION_ACCOUNT_*` error copy; `platformAccounts` = account labels/options for Orders filters and pickers, `UNASSIGNED_ACCOUNT` sentinel)
   (`generateInvoice` is also used by the shared `InvoiceModal`, both read

@@ -1,0 +1,51 @@
+import type { MoneyAccount } from "@/types";
+import { paidFromOptions, pickDefaultPaidFrom, parseBalances } from "./moneyAccounts";
+
+const acct = (id: string, name: string, kind: MoneyAccount["kind"], archived = false): MoneyAccount => ({
+  id, name, kind, archived, platform: kind === "platform" ? "ebay" : null,
+  opening_balance: 0, opening_date: null, created_by: null, created_at: "2026-11-01T00:00:00Z",
+});
+const ACCOUNTS = [
+  acct("p1", "Aamir", "partner"), acct("c1", "Visa", "credit_card"), acct("b1", "Sparkasse", "bank"),
+  acct("e1", "eBay", "platform"), acct("old", "Old bank", "bank", true),
+];
+
+describe("paidFromOptions", () => {
+  it("orders by kind then name and hides archived accounts", () => {
+    expect(paidFromOptions(ACCOUNTS, {}).map((o) => o.value)).toEqual(["b1", "c1", "e1", "p1"]);
+  });
+  it("labels with the kind", () => {
+    expect(paidFromOptions(ACCOUNTS, {})[1].label).toBe("Visa · Credit card");
+  });
+  it("can exclude platform accounts", () => {
+    expect(paidFromOptions(ACCOUNTS, { excludePlatform: true }).map((o) => o.value)).toEqual(["b1", "c1", "p1"]);
+  });
+  it("keeps the current archived account so an edit still shows it", () => {
+    expect(paidFromOptions(ACCOUNTS, { currentId: "old" }).map((o) => o.value)).toContain("old");
+  });
+});
+
+describe("pickDefaultPaidFrom", () => {
+  it("uses the last-used account when it is still selectable", () => {
+    expect(pickDefaultPaidFrom("c1", ACCOUNTS, {})).toBe("c1");
+  });
+  it("falls back to unassigned for an archived, unknown or excluded last-used id", () => {
+    expect(pickDefaultPaidFrom("old", ACCOUNTS, {})).toBe("");
+    expect(pickDefaultPaidFrom("nope", ACCOUNTS, {})).toBe("");
+    expect(pickDefaultPaidFrom("e1", ACCOUNTS, { excludePlatform: true })).toBe("");
+    expect(pickDefaultPaidFrom(null, ACCOUNTS, {})).toBe("");
+  });
+});
+
+describe("parseBalances", () => {
+  it("coerces numeric strings and defaults missing counts", () => {
+    expect(parseBalances({ accounts: [{ account_id: "b1", balance: "12.50", money_in: 20, money_out: "7.5", paid_from: null }] }))
+      .toEqual({
+        accounts: [{ account_id: "b1", balance: 12.5, money_in: 20, money_out: 7.5, paid_from: 0 }],
+        unassigned_expenses: 0, unassigned_purchases: 0, unassigned_payouts: 0,
+      });
+  });
+  it("returns an empty result for null", () => {
+    expect(parseBalances(null).accounts).toEqual([]);
+  });
+});
