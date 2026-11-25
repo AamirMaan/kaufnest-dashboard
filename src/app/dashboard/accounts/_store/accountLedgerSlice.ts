@@ -23,6 +23,8 @@ interface AccountLedgerState {
   loaded: boolean;
   isFetching: boolean;
   error: string | null;
+  /** requestId of the latest pending fetch; fulfilled/rejected from any other request are ignored. */
+  requestId: string | null;
 }
 
 const initialState: AccountLedgerState = {
@@ -34,6 +36,7 @@ const initialState: AccountLedgerState = {
   loaded: false,
   isFetching: false,
   error: null,
+  requestId: null,
 };
 
 /** One page of get_account_ledger (060); running balance is computed server-side so it is right on every page. */
@@ -68,10 +71,12 @@ export const accountLedgerSlice = createSlice({
           state.loaded = false;
         }
         state.accountId = action.meta.arg.accountId;
+        state.requestId = action.meta.requestId;
         state.isFetching = true;
         state.error = null;
       })
       .addCase(fetchAccountLedger.fulfilled, (state, action) => {
+        if (action.meta.requestId !== state.requestId) return;
         state.accountId = action.meta.arg.accountId;
         state.ledger = action.payload;
         state.page = action.meta.arg.page;
@@ -80,7 +85,8 @@ export const accountLedgerSlice = createSlice({
         state.loaded = true;
         state.isFetching = false;
       })
-      .addCase(fetchAccountLedger.rejected, (state) => {
+      .addCase(fetchAccountLedger.rejected, (state, action) => {
+        if (action.meta.requestId !== state.requestId) return;
         state.isFetching = false;
         state.error = LEDGER_LOAD_ERROR;
       });
