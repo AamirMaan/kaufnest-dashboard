@@ -1,0 +1,14 @@
+export const LEDGER_LOAD_ERROR = "Could not load this account's history.";
+
+const CODES: [string, string][] = [
+  ["MONEY_DIRECTION_INVALID", "That combination of accounts isn't allowed for this type of movement."],
+  ["MONEY_ACCOUNT_ARCHIVED", "One of these accounts is archived. Unarchive it first."],
+  ["MONEY_PAYOUT_NOT_BANK", "Payouts can only go to a bank account."],
+  ["MONEY_ACCOUNT_KIND_LOCKED", "An account's type can't be changed after it's created."],
+];
+
+/** Our own trigger codes (060) become copy; anything else becomes `fallback` — never the raw Postgres text. */
+export function accountErrorMessage(err: { message?: string } | null | undefined, fallback: string): string {
+  const msg = err?.message ?? "";
+  return CODES.find(([code]) => msg.includes(code))?.[1] ?? fallback;
+}
