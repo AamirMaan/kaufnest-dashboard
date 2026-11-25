@@ -24,6 +24,7 @@ import { writeAuditLog } from "@/lib/utils/audit";
 import { formatCurrency } from "@/lib/utils/currency";
 import { exportToCsv } from "@/lib/utils/csv";
 import { formatDate } from "@/lib/utils/date";
+import { useMoneyAccounts } from "@/components/accounts/useMoneyAccounts";
 import { fetchAllRows } from "@/lib/utils/fetchAllRows";
 import { fetchEarliestYear } from "@/lib/utils/fetchEarliestYear";
 import {
@@ -198,6 +199,7 @@ export default function ExpensesPage() {
     setDeleteTarget(null);
   }
 
+  const { nameOf, canSee: canSeeAccounts } = useMoneyAccounts();
   const columns = [
     {
       header: "Date",
@@ -293,6 +295,9 @@ export default function ExpensesPage() {
         </div>
       ),
     },
+    ...(canSeeAccounts
+      ? [{ header: "Paid from", detail: true, render: (r: Expense) => <span className="text-sm text-[var(--color-text-strong)]">{nameOf(r.paid_from_account_id)}</span> }]
+      : []),
   ];
 
   return (

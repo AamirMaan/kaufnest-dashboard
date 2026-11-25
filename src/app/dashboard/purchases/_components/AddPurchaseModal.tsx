@@ -14,6 +14,9 @@ import { writeAuditLog } from "@/lib/utils/audit";
 import { vatAmountFromGross } from "@/lib/utils/currency";
 import { useAdvancedInventory } from "@/app/dashboard/inventory/_store/useAdvancedInventory";
 import { inventoryErrorMessage } from "@/lib/inventory/inventoryErrors";
+import { PaidFromField } from "@/components/accounts/PaidFromField";
+import { useMoneyAccounts } from "@/components/accounts/useMoneyAccounts";
+import { pickDefaultPaidFrom, readLastPaidFrom, rememberPaidFrom } from "@/lib/utils/moneyAccounts";
 import { PurchaseInventoryFields } from "./PurchaseInventoryFields";
 import {
   emptyPurchaseInventoryFields,
@@ -44,6 +47,7 @@ interface FormState {
   vat_rate: string;
   add_to_inventory: boolean;
   new_sku: string;
+  paid_from_account_id: string;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -62,6 +66,7 @@ function makeDefaults(defaultVatRate: number): FormState {
     vat_rate: String(defaultVatRate),
     add_to_inventory: false,
     new_sku: "",
+    paid_from_account_id: "",
   };
 }
 
@@ -75,6 +80,18 @@ export function AddPurchaseModal({ open, onClose, onSuccess }: Props) {
   const [error, setError] = useState<string | null>(null);
   const advanced = useAdvancedInventory();
   const [inv, setInv] = useState(emptyPurchaseInventoryFields);
+
+  // Remembered "Paid from" default, applied once per open during render
+  // (no effect — `react-hooks/set-state-in-effect`). Platform balances are
+  // never a purchase source.
+  const { accounts, loaded: accountsLoaded } = useMoneyAccounts();
+  const [paidFromDefaulted, setPaidFromDefaulted] = useState(false);
+  if (!open && paidFromDefaulted) setPaidFromDefaulted(false);
+  if (open && accountsLoaded && !paidFromDefaulted) {
+    setPaidFromDefaulted(true);
+    const def = pickDefaultPaidFrom(readLastPaidFrom("purchases"), accounts, { excludePlatform: true });
+    if (def) setForm((f) => (f.paid_from_account_id ? f : { ...f, paid_from_account_id: def }));
+  }
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -158,6 +175,7 @@ export function AddPurchaseModal({ open, onClose, onSuccess }: Props) {
           created_by: user!.id,
           vat_rate: form.vat_included ? vatRate : null,
           vat_amount: form.vat_included ? vatAmount : null,
+          paid_from_account_id: form.paid_from_account_id || null,
           ...(tracksStock ? purchaseInventoryPayload(inv) : {}),
         })
         .select()
@@ -169,6 +187,7 @@ export function AddPurchaseModal({ open, onClose, onSuccess }: Props) {
       }
 
       dispatch(addPurchase(data));
+      rememberPaidFrom("purchases", form.paid_from_account_id);
 
       // Re-fetch only the affected product to reflect the stock-sync trigger result.
       if (data.product_id) {
@@ -292,6 +311,12 @@ export function AddPurchaseModal({ open, onClose, onSuccess }: Props) {
             />
           </Field>
         </Row>
+
+        <PaidFromField
+          value={form.paid_from_account_id}
+          onChange={(id) => set("paid_from_account_id", id)}
+          excludePlatform
+        />
 
         <Row>
           <Field label="Quantity" required>

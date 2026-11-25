@@ -10,6 +10,9 @@ import { addAuditLog } from "@/store/slices/auditLogsSlice";
 import { createTenantClient } from "@/lib/supabase/client";
 import { writeAuditLog } from "@/lib/utils/audit";
 import { vatAmountFromGross } from "@/lib/utils/currency";
+import { PaidFromField } from "@/components/accounts/PaidFromField";
+import { useMoneyAccounts } from "@/components/accounts/useMoneyAccounts";
+import { pickDefaultPaidFrom, readLastPaidFrom, rememberPaidFrom } from "@/lib/utils/moneyAccounts";
 import { ReceiptUploader } from "./ReceiptUploader";
 import { useReceiptAutofill } from "./useReceiptAutofill";
 import type { ExpenseCategory, Currency, Expense, ExpenseReceipt } from "@/types";
@@ -37,6 +40,7 @@ interface FormState {
   vendor_vat_number: string;
   invoice_number: string;
   receipts: ExpenseReceipt[];
+  paid_from_account_id: string;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -55,6 +59,7 @@ function makeDefaults(defaultVatRate: number): FormState {
     vendor_vat_number: "",
     invoice_number: "",
     receipts: [],
+    paid_from_account_id: "",
   };
 }
 
@@ -100,6 +105,17 @@ export function AddExpenseModal({ open, onClose, onSuccess }: Props) {
     if (open) setPendingId(crypto.randomUUID());
   }
 
+  // Remembered "Paid from" default, applied once per open during render
+  // (no effect — `react-hooks/set-state-in-effect`).
+  const { accounts, loaded: accountsLoaded } = useMoneyAccounts();
+  const [paidFromDefaulted, setPaidFromDefaulted] = useState(false);
+  if (!open && paidFromDefaulted) setPaidFromDefaulted(false);
+  if (open && accountsLoaded && !paidFromDefaulted) {
+    setPaidFromDefaulted(true);
+    const def = pickDefaultPaidFrom(readLastPaidFrom("expenses"), accounts, {});
+    if (def) setForm((f) => (f.paid_from_account_id ? f : { ...f, paid_from_account_id: def }));
+  }
+
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     autofill.clearHighlight(key);
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -133,6 +149,7 @@ export function AddExpenseModal({ open, onClose, onSuccess }: Props) {
       vendor_vat_number: form.vendor_vat_number.trim() || null,
       invoice_number: form.invoice_number.trim() || null,
       receipts: form.receipts,
+      paid_from_account_id: form.paid_from_account_id || null,
     };
   }
 
@@ -166,6 +183,7 @@ export function AddExpenseModal({ open, onClose, onSuccess }: Props) {
     }
 
     dispatch(addExpense(data));
+    rememberPaidFrom("expenses", form.paid_from_account_id);
 
     const log = await writeAuditLog(supabase, {
       userId: user!.id,
@@ -287,6 +305,8 @@ export function AddExpenseModal({ open, onClose, onSuccess }: Props) {
             className={autofill.highlight("vendor")}
           />
         </Field>
+
+        <PaidFromField value={form.paid_from_account_id} onChange={(id) => set("paid_from_account_id", id)} />
 
         <Row>
           <Field label="Invoice Number">
