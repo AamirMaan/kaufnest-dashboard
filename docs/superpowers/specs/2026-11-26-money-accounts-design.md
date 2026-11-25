@@ -44,7 +44,7 @@ All tenant DDL via `public.run_on_all_tenant_schemas`, mirrored in
 | kind | text not null | `bank` \| `credit_card` \| `platform` \| `partner` |
 | platform | text null | `ebay` \| `amazon`; required iff `kind = 'platform'`, unique among platform accounts |
 | opening_balance | numeric(12,2) not null default 0 | for `credit_card`: amount owed at `opening_date` |
-| opening_date | date not null default current_date | |
+| opening_date | date null | balance is `opening_balance` as of this date; entries dated earlier are ignored. NULL = count all history (the seeded platform accounts) |
 | archived | boolean not null default false | hidden from pickers, kept in history |
 | created_at, created_by | | |
 
@@ -85,8 +85,9 @@ Payouts are **not** movements — they stay in `platform_payouts` (so platform �
   must reference a `bank` account when set.
 
 Existing rows stay null ("Unassigned"). Platform-imported eBay charges (058,
-`external_ref` set) get `paid_from_account_id` = the eBay platform account —
-both backfilled by the migration and set by `ebay/chargeSync.ts` going forward.
+`external_ref LIKE 'ebay:%'`) get `paid_from_account_id` = the eBay platform
+account — backfilled by the migration, and set going forward by a `BEFORE
+INSERT` trigger on `expenses` (so `ebay/chargeSync.ts` needs no change).
 
 ## Balances
 
@@ -120,7 +121,12 @@ same rule so the two figures agree.
   "Sales earned" row per day, not per order). Running balance computed in SQL
   so it is correct across pages; ordered newest first, ties by `created_at`.
 
-Both `SECURITY INVOKER`, so RLS applies.
+Both take `p_currency` (the company base currency, as every overview RPC
+does; all EUR today) and are `SECURITY DEFINER` plpgsql guarded by
+`current_user_access('accounts') >= 1` (NULL otherwise). Definer, because a
+balance built under the caller's RLS would silently drop the rows of any
+section they can't read and show a wrong number. Consequence: an Accounts
+viewer sees expense/purchase titles in the ledger even without those sections.
 
 ## Access
 
@@ -149,14 +155,24 @@ secondary "Record movement". Banner when payouts have no destination bank:
 - `<ChevronLeft/> Accounts` back-link, name, kind badge, large balance, Edit
   (name, opening balance/date) and Archive.
 - `FilterBar` date period; tiles: Money in, Money out, Balance start → end.
-- `DataTable` from `get_account_ledger`: Date, Description, Counterparty,
-  In, Out, Balance; expense/purchase rows link to their record; detail columns
+- `DataTable` from `get_account_ledger`: Date, Description (with a source
+  badge: Expense / Purchase / Payout / Movement / Sales), Counterparty, In,
+  Out, Balance (no deep links in v1 — Expenses/Purchases have no per-record
+  route); detail columns
   (notes, recorded by) in the expandable panel; `emptyMessage`; `Pagination`.
 - Context action: bank → "Transfer / Pay card"; card → "Record payment";
   partner → "Record contribution" / "Record withdrawal"; platform → existing
   `RecordTransferModal`.
 - Partner profile: in-figure split (direct contributions vs paid personally)
   and a side-by-side net for all partners.
+
+### Payouts
+
+`RecordTransferModal` (Home, Payouts, platform profile) gains an "Into bank"
+Select (bank accounts; preselected when there is exactly one), written to
+`platform_payouts.to_account_id`. Old payouts are assigned in bulk by the
+SECURITY DEFINER RPC `assign_payout_bank(p_account_id)` (accounts ≥ 2) —
+`platform_payouts` keeps having no UPDATE policy.
 
 ### `RecordMovementModal`
 
@@ -171,7 +187,11 @@ Delete via `DeleteConfirmModal`.
 - Add/Edit modals get a "Paid from" Select (active accounts, excluding
   platform accounts for purchases), defaulting to the last-used account
   (localStorage per feature).
-- List filters: "Paid from" incl. "Unassigned"; "Paid from" as a detail column.
+- "Paid from" as a detail column in both lists ("Unassigned" when null).
+- Deferred to a follow-up: a "Paid from" list filter. The list filters share
+  their params with `get_expenses_summary`/`get_purchases_summary` (050), so a
+  filter means changing those RPCs too. v1 instead shows the unassigned count
+  on the Accounts overview.
 - Import paths leave it null.
 
 ## Errors
