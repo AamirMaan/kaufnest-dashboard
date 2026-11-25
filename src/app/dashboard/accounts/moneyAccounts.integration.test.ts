@@ -24,7 +24,7 @@ for (const [key, value] of Object.entries(parsedEnv)) {
   }
 }
 
-const SCHEMA = "tenant_boughtopia";
+const SCHEMA = "tenant_boughtopia"; // verifier:allow hardcoded-tenant-schema
 
 describe("060 money accounts (live)", () => {
   const client = createServiceClientForTenant(SCHEMA);
