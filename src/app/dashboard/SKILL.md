@@ -256,6 +256,7 @@ hydrated, but only as the key for display/billing — never gate on it.
   page Location dropdown still reads `stock_locations` under RLS, so such a
   dispatcher sees the applied `?location=` filter as "Unknown location".
 
+- `get_platform_running_balance`/`get_expenses_overview` platform rule changed in 060: Paid-from first, name match only when unassigned.
 ## Test command
 
 `npx jest dashboard/_lib` (`aggregateSales`, `platformBalance`,

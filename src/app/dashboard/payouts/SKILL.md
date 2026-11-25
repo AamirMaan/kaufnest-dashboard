@@ -31,3 +31,6 @@
   `.select("id")` after `.delete()` is what detects it.
 - Home's pending-balance figures come from RPCs, so deleting/recording here
   is reflected on Home on its next load, not live.
+
+## Gotcha: destination bank
+`TransferForm.toAccountId` ("" = unspecified) -> `to_account_id` null. The single-bank preselect runs during render guarded by `bankTouched` (no setState-in-effect); users without Accounts access record payouts as before.

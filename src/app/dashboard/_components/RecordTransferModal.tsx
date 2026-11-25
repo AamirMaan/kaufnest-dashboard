@@ -10,6 +10,8 @@ import { createTenantClient } from "@/lib/supabase/client";
 import { writeAuditLog } from "@/lib/utils/audit";
 import { formatCurrency } from "@/lib/utils/currency";
 import { useToast } from "@/components/ui/Toast";
+import { useMoneyAccounts } from "@/components/accounts/useMoneyAccounts";
+import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import type { Currency, PlatformPayout } from "@/types";
 import { isTransferFormValid, localDateISO, transferInsertPayload, type PayoutPlatform, type TransferForm } from "../_lib/recordTransfer";
 
@@ -37,8 +39,16 @@ export function RecordTransferModal({ platform, currency, pendingBalance, onClos
     amount: pendingBalance !== undefined && pendingBalance > 0 ? pendingBalance.toFixed(2) : "",
     date: today(),
     notes: "",
+    toAccountId: "",
   });
   const [saving, setSaving] = useState(false);
+  const [bankTouched, setBankTouched] = useState(false);
+  const { accounts, canSee: canSeeAccounts } = useMoneyAccounts();
+  const banks = accounts.filter((a) => a.kind === "bank" && !a.archived);
+  // Preselect the only bank during render (no effect); bankTouched stops it re-filling after the user clears it.
+  if (canSeeAccounts && form.toAccountId === "" && banks.length === 1 && !bankTouched) {
+    setForm((f) => ({ ...f, toAccountId: banks[0].id }));
+  }
 
   const isFormValid = isTransferFormValid(form);
   const amountNum = Number(form.amount) || 0;
@@ -63,7 +73,7 @@ export function RecordTransferModal({ platform, currency, pendingBalance, onClos
         .select()
         .single<PlatformPayout>();
       if (dbError || !data) {
-        toastError("Failed to record transfer", "Please try again.");
+        toastError("Failed to record transfer", accountErrorMessage(dbError, "Please try again."));
         return;
       }
       // Best-effort: the payout is already saved, so an audit failure must not report it as failed.
@@ -145,6 +155,15 @@ export function RecordTransferModal({ platform, currency, pendingBalance, onClos
             <Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)} required />
           </Field>
         </Row>
+
+        {canSeeAccounts && banks.length > 0 && (
+          <Field label="Into bank">
+            <Select value={form.toAccountId} onChange={(e) => { setBankTouched(true); set("toAccountId", e.target.value); }} aria-label="Into bank">
+              <option value="">Not specified</option>
+              {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </Select>
+          </Field>
+        )}
 
         {overTransfer && pendingBalance !== undefined && (
           <p className="text-xs text-amber-600">
