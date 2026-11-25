@@ -21,6 +21,7 @@ import {
   Tag,
   MessageSquare,
   LifeBuoy,
+  Landmark,
   X,
   ChevronLeft,
   ChevronRight,
@@ -79,6 +80,12 @@ const NAV_ITEMS: NavItem[] = [
     href: "/dashboard/payouts",
     Icon: ArrowLeftRight,
     section: "payouts",
+  },
+  {
+    label: "Accounts",
+    href: "/dashboard/accounts",
+    Icon: Landmark,
+    section: "accounts",
   },
   {
     label: "Inventory",

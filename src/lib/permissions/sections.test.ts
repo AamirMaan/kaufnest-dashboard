@@ -12,10 +12,10 @@ const BUSINESS = ENT({ maxUsers: Infinity, platformIntegrations: true, aiFeature
 const NONE: AccessMap = Object.fromEntries(SECTION_KEYS.map((k) => [k, 0])) as AccessMap;
 
 describe("sections model", () => {
-  it("has the 12 sections in grid order", () => {
+  it("has the 13 sections in grid order", () => {
     expect(SECTION_KEYS).toEqual([
       "overview", "analytics", "orders", "expenses", "purchases", "inventory",
-      "payouts", "integrations", "listings", "messages", "audit_logs", "settings",
+      "payouts", "accounts", "integrations", "listings", "messages", "audit_logs", "settings",
     ]);
     expect(SECTIONS.map((s) => s.key)).toEqual(SECTION_KEYS);
   });
@@ -28,13 +28,14 @@ describe("sections model", () => {
     expect(levels.settings).toEqual([0, 1, 2]);
     expect(levels.orders).toEqual([0, 1, 2, 3]);
     expect(maxLevel("listings")).toBe(2);
+    expect(levels.accounts).toEqual([0, 1, 2, 3]);
     expect(maxLevel("payouts")).toBe(3);
   });
 
   it("role defaults reproduce today's access", () => {
     expect(ROLE_DEFAULTS.accountant).toEqual({
       overview: 1, analytics: 1, orders: 2, expenses: 2, purchases: 2, inventory: 2,
-      payouts: 1, integrations: 0, listings: 0, messages: 0, audit_logs: 0, settings: 1,
+      payouts: 1, accounts: 1, integrations: 0, listings: 0, messages: 0, audit_logs: 0, settings: 1,
     });
     for (const k of SECTION_KEYS) {
       expect(ROLE_DEFAULTS.admin[k]).toBe(maxLevel(k));
@@ -88,6 +89,7 @@ describe("sections model", () => {
     expect(sectionForPath("/dashboard")).toBe("overview");
     expect(sectionForPath("/dashboard/analytics")).toBe("analytics");
     expect(sectionForPath("/dashboard/sales/abc")).toBe("orders");
+    expect(sectionForPath("/dashboard/accounts/abc")).toBe("accounts");
     expect(sectionForPath("/dashboard/integrations/review")).toBe("integrations");
     expect(sectionForPath("/dashboard/audit-logs")).toBe("audit_logs");
     expect(sectionForPath("/dashboard/users/1/permissions")).toBe("users");
