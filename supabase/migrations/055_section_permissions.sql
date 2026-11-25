@@ -1,3 +1,4 @@
+-- 2026-11-26: + 'accounts' section and money_accounts/money_movements policies (060). Re-apply before 060.
 -- ============================================================
 -- 055 — Section permissions (per-user section × level access)
 --
@@ -57,13 +58,18 @@ BEGIN
     CREATE TABLE IF NOT EXISTS %1$I.user_section_access (
       user_id    uuid NOT NULL REFERENCES %1$I.profiles(id) ON DELETE CASCADE,
       section    text NOT NULL CHECK (section IN ('overview','analytics','orders','expenses','purchases',
-                                                  'inventory','payouts','integrations','listings','messages',
+                                                  'inventory','payouts','accounts','integrations','listings','messages',
                                                   'audit_logs','settings')),
       level      smallint NOT NULL CHECK (level BETWEEN 0 AND 3),
       updated_at timestamptz NOT NULL DEFAULT now(),
       updated_by uuid,
       PRIMARY KEY (user_id, section)
     )$q$, s);
+  -- Existing tenants keep the old CHECK otherwise (2026-11-26: + 'accounts').
+  EXECUTE format('ALTER TABLE %1$I.user_section_access DROP CONSTRAINT IF EXISTS user_section_access_section_check', s);
+  EXECUTE format($q$ALTER TABLE %1$I.user_section_access ADD CONSTRAINT user_section_access_section_check
+    CHECK (section IN ('overview','analytics','orders','expenses','purchases','inventory','payouts','accounts',
+                       'integrations','listings','messages','audit_logs','settings'))$q$, s);
   EXECUTE format('ALTER TABLE %1$I.user_section_access ENABLE ROW LEVEL SECURITY', s);
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %1$I.user_section_access TO authenticated', s);
   EXECUTE format('REVOKE ALL ON %1$I.user_section_access FROM anon', s);
@@ -76,7 +82,7 @@ BEGIN
         WHEN p_section IN ('overview','analytics','audit_logs') THEN p_level IN (0, 1)
         WHEN p_section IN ('integrations','listings','messages') THEN p_level IN (0, 2)
         WHEN p_section = 'settings' THEN p_level IN (0, 1, 2)
-        WHEN p_section IN ('orders','expenses','purchases','inventory','payouts') THEN p_level BETWEEN 0 AND 3
+        WHEN p_section IN ('orders','expenses','purchases','inventory','payouts','accounts') THEN p_level BETWEEN 0 AND 3
         ELSE false
       END
     $f$$q$, s);
@@ -87,7 +93,7 @@ BEGIN
       SELECT (CASE
         WHEN p_section IN ('overview','analytics','audit_logs') THEN 1
         WHEN p_section IN ('integrations','listings','messages','settings') THEN 2
-        WHEN p_section IN ('orders','expenses','purchases','inventory','payouts') THEN 3
+        WHEN p_section IN ('orders','expenses','purchases','inventory','payouts','accounts') THEN 3
         ELSE 0
       END)::smallint
     $f$$q$, s);
@@ -100,7 +106,7 @@ BEGIN
         WHEN p_role = 'accountant' THEN CASE p_section
           WHEN 'overview' THEN 1 WHEN 'analytics' THEN 1
           WHEN 'orders' THEN 2 WHEN 'expenses' THEN 2 WHEN 'purchases' THEN 2 WHEN 'inventory' THEN 2
-          WHEN 'payouts' THEN 1 WHEN 'settings' THEN 1
+          WHEN 'payouts' THEN 1 WHEN 'accounts' THEN 1 WHEN 'settings' THEN 1
           ELSE 0 END
         ELSE 0
       END)::smallint
@@ -152,7 +158,7 @@ BEGIN
     CREATE OR REPLACE FUNCTION %1$I.get_my_access()
     RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = %1$I AS $f$
       SELECT jsonb_object_agg(sec, current_user_access(sec))
-      FROM unnest(ARRAY['overview','analytics','orders','expenses','purchases','inventory','payouts',
+      FROM unnest(ARRAY['overview','analytics','orders','expenses','purchases','inventory','payouts','accounts',
                         'integrations','listings','messages','audit_logs','settings']) AS sec
     $f$$q$, s);
 
@@ -242,7 +248,8 @@ BEGIN
   FOREACH t IN ARRAY ARRAY['user_section_access','sales','shipments','expenses','purchases','products',
                            'platform_payouts','audit_logs','company_profile','platform_connections',
                            'ebay_listing_drafts','ebay_messages','stock_locations','platform_location_defaults',
-                           'inventory_settings','stock_lots','stock_movements','stock_transfers','notifications']
+                           'inventory_settings','stock_lots','stock_movements','stock_transfers','notifications',
+                           'money_accounts','money_movements']
   LOOP
     IF to_regclass(format('%I.%I', s, t)) IS NULL THEN CONTINUE; END IF;
     FOR pol IN SELECT policyname FROM pg_policies WHERE schemaname = s AND tablename = t LOOP
@@ -271,7 +278,8 @@ BEGIN
       ('ebay_listing_drafts',  'listings',     2, 2, 2, 2),
       ('ebay_messages',        'messages',     2, 2, 2, 2),
       ('stock_locations',            'inventory', 1, 3, 3, 3),
-      ('platform_location_defaults', 'inventory', 1, 3, 3, 3)
+      ('platform_location_defaults', 'inventory', 1, 3, 3, 3),
+      ('money_accounts', 'accounts', 1, 2, 3, 3)
     ) v(tbl, sec, lsel, lins, lupd, ldel)
   LOOP
     IF to_regclass(format('%I.%I', s, fn.tbl)) IS NULL THEN CONTINUE; END IF;
@@ -289,6 +297,16 @@ BEGIN
       USING (%1$I.is_tenant_member() AND (SELECT %1$I.current_user_access(%4$L)) >= %5$s)$q$,
       s, fn.tbl || '_delete', fn.tbl, fn.sec, fn.ldel);
   END LOOP;
+
+  -- money_movements: no UPDATE policy — a wrong movement is deleted and re-entered (060).
+  IF to_regclass(format('%I.money_movements', s)) IS NOT NULL THEN
+    EXECUTE format($q$CREATE POLICY money_movements_select ON %1$I.money_movements FOR SELECT
+      USING (%1$I.is_tenant_member() AND (SELECT %1$I.current_user_access('accounts')) >= 1)$q$, s);
+    EXECUTE format($q$CREATE POLICY money_movements_insert ON %1$I.money_movements FOR INSERT
+      WITH CHECK (%1$I.is_tenant_member() AND (SELECT %1$I.current_user_access('accounts')) >= 2)$q$, s);
+    EXECUTE format($q$CREATE POLICY money_movements_delete ON %1$I.money_movements FOR DELETE
+      USING (%1$I.is_tenant_member() AND (SELECT %1$I.current_user_access('accounts')) >= 3)$q$, s);
+  END IF;
 
   -- Read-only (trigger-written) inventory tables.
   FOREACH t IN ARRAY ARRAY['inventory_settings','stock_lots','stock_movements'] LOOP

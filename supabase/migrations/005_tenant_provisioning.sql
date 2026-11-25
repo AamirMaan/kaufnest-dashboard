@@ -1456,6 +1456,12 @@ BEGIN
     PERFORM public.install_location_dispatchers(schema_name);
   END IF;
 
+  -- Money accounts (060). Before install_section_permissions, which writes
+  -- the RLS for its tables and re-wraps the overview RPCs it replaces.
+  IF to_regprocedure('public.install_money_accounts(text)') IS NOT NULL THEN
+    PERFORM public.install_money_accounts(schema_name);
+  END IF;
+
   -- ── 10. Section permissions (055) ─────────────────────────
   -- Must run after every table/function above exists: it rewrites their
   -- RLS policies and wraps the totals RPCs. Guarded like the call above.
