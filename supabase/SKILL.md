@@ -240,7 +240,7 @@ once `select("*")` over the full table stops being viable:
 
 ## Gotchas
 
-- **`get_platform_running_balance` and `get_expenses_overview` are now owned by 060's installer** — a future change to either goes in a new installer step, not in 045/054.
+- **`get_platform_running_balance` and `get_expenses_overview` are now owned by 060's installer** — a future change to either goes in a new installer step, not in 045/054. `money_accounts.kind`/`platform` are immutable after insert (trigger raises `MONEY_ACCOUNT_KIND_LOCKED`); a column GRANT can't enforce this because 005's default privileges grant full table UPDATE.
 - **Totals RPCs are wrapped (055).** Edit `<name>__impl`, not `<name>`. A
   migration that `CREATE OR REPLACE`s `<name>` replaces the guarded wrapper
   with an unguarded invoker function — re-run

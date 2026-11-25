@@ -60,6 +60,12 @@ describe("060 money accounts (live)", () => {
     expect(bad.error?.message).toContain("MONEY_DIRECTION_INVALID");
   });
 
+  it("rejects changing an account's kind", async () => {
+    const bank = await account("ITEST locked", "bank");
+    const { error } = await client.from("money_accounts").update({ kind: "credit_card" }).eq("id", bank.id);
+    expect(error?.message).toContain("MONEY_ACCOUNT_KIND_LOCKED");
+  });
+
   it("the guarded RPCs return NULL to the service role (no auth.uid → access 0)", async () => {
     const { data, error } = await client.rpc("get_account_balances", { p_currency: "EUR" });
     expect(error).toBeNull();

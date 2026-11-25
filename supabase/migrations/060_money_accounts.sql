@@ -123,6 +123,21 @@ BEGIN
   EXECUTE format('DROP TRIGGER IF EXISTS platform_payouts_validate_bank ON %1$I.platform_payouts', s);
   EXECUTE format('CREATE TRIGGER platform_payouts_validate_bank BEFORE INSERT OR UPDATE OF to_account_id ON %1$I.platform_payouts FOR EACH ROW EXECUTE FUNCTION %1$I.platform_payouts_validate_bank()', s);
 
+  -- kind/platform are fixed once created: changing them would flip the balance sign
+  -- and bypass the direction check (which only fires on INSERT).
+  EXECUTE format($q$
+    CREATE OR REPLACE FUNCTION %1$I.money_accounts_lock_kind()
+    RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = %1$I AS $f$
+    BEGIN
+      IF NEW.kind IS DISTINCT FROM OLD.kind OR NEW.platform IS DISTINCT FROM OLD.platform THEN
+        RAISE EXCEPTION 'MONEY_ACCOUNT_KIND_LOCKED' USING ERRCODE = 'check_violation';
+      END IF;
+      RETURN NEW;
+    END
+    $f$$q$, s);
+  EXECUTE format('DROP TRIGGER IF EXISTS money_accounts_lock_kind ON %1$I.money_accounts', s);
+  EXECUTE format('CREATE TRIGGER money_accounts_lock_kind BEFORE UPDATE OF kind, platform ON %1$I.money_accounts FOR EACH ROW EXECUTE FUNCTION %1$I.money_accounts_lock_kind()', s);
+
   -- eBay Finances charges (058, external_ref 'ebay:<id>') are paid from the eBay balance.
   EXECUTE format($q$
     CREATE OR REPLACE FUNCTION %1$I.expenses_default_paid_from()
