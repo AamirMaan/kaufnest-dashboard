@@ -7,8 +7,10 @@
 -- schema; run on every tenant below and called by provision_tenant_schema()
 -- (005) just before install_section_permissions.
 --
--- APPLY ORDER: re-apply 055 (adds the 'accounts' section + policies for the
--- tables created here) → this file → re-apply 005.
+-- Requires 058 (expenses.external_ref) to be applied first.
+--
+-- APPLY ORDER: 058 → re-apply 055 (adds the 'accounts' section + policies for
+-- the tables created here) → this file → re-apply 005.
 --
 -- No literal percent signs inside format() strings (they would need %%):
 -- prefix tests use left()/strpos(), as 054 does.
@@ -338,6 +340,7 @@ BEGIN
                    sum(x.amount_out) AS mo,
                    sum(x.amount_out - x.amount_in) FILTER (WHERE x.source IN ('expense', 'purchase')) AS pf
             FROM money_account_entries(a.id, p_currency) x
+            WHERE x.entry_date <= current_date  -- balance as of today, like the Home card; ledger still shows future rows
           ) t ON true), '[]'::jsonb),
         'unassigned_expenses', (SELECT count(*) FROM expenses WHERE paid_from_account_id IS NULL),
         'unassigned_purchases', (SELECT count(*) FROM purchases WHERE paid_from_account_id IS NULL),
