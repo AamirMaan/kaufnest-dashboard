@@ -15,7 +15,7 @@ describe("moneyAccountsSlice", () => {
   it("starts empty", () => {
     expect(init()).toEqual({
       items: [], balances: {}, unassigned: { expenses: 0, purchases: 0, payouts: 0 },
-      loaded: false, balancesLoaded: false, isFetching: false, error: null,
+      loaded: false, balancesLoaded: false, isFetching: false, error: null, balancesError: null,
     });
   });
 
@@ -29,7 +29,7 @@ describe("moneyAccountsSlice", () => {
     const s = reducer(init(), {
       type: fetchAccountBalances.fulfilled.type,
       payload: {
-        accounts: [{ account_id: "b1", balance: 50, money_in: 0, money_out: 50, paid_from: 50 }],
+        accounts: [{ account_id: "b1", balance: 50, money_in: 0, money_out: 50, paid_from: 50, contributed: 0, withdrawn: 0 }],
         unassigned_expenses: 3, unassigned_purchases: 1, unassigned_payouts: 2,
       },
     });
@@ -41,8 +41,23 @@ describe("moneyAccountsSlice", () => {
   it("shows fixed messages on failure", () => {
     expect(reducer(init(), { type: fetchMoneyAccounts.rejected.type, error: { message: "pg boom" } }).error)
       .toBe(MONEY_ACCOUNTS_LOAD_ERROR);
-    expect(reducer(init(), { type: fetchAccountBalances.rejected.type, error: { message: "pg boom" } }).error)
-      .toBe(BALANCES_LOAD_ERROR);
+    const bal = reducer(init(), { type: fetchAccountBalances.rejected.type, error: { message: "pg boom" } });
+    expect(bal.balancesError).toBe(BALANCES_LOAD_ERROR);
+    expect(bal.error).toBeNull();
+  });
+
+  it("keeps the accounts and balances errors independent", () => {
+    const failed = reducer(init(), { type: fetchAccountBalances.rejected.type, error: { message: "x" } });
+    const refetch = reducer(failed, { type: fetchMoneyAccounts.pending.type });
+    expect(refetch.balancesError).toBe(BALANCES_LOAD_ERROR);
+    expect(reducer(refetch, { type: fetchAccountBalances.pending.type }).balancesError).toBeNull();
+  });
+
+  it("skips fetchMoneyAccounts while one is in flight", async () => {
+    const dispatch = jest.fn();
+    const getState = () => ({ moneyAccounts: { ...init(), isFetching: true } });
+    await fetchMoneyAccounts()(dispatch, getState, undefined);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("accountSaved inserts or replaces by id", () => {

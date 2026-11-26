@@ -9,11 +9,15 @@
 ## Gotchas
 
 - Balance RPCs are SECURITY DEFINER and guarded by the `accounts` section; a user without access gets an error, not zeros.
+- The ledger masks rows from sections the viewer can't see (generic label, no counterparty/notes) — amounts and balances are unaffected. Don't link a masked row to its source page.
+- Partner split uses `contributed`/`withdrawn` (movements only) and `paid_from`; never derive "money paid in" from `money_out − paid_from` — a credit note paid personally would land in `money_in`.
+- Ledger `closing` with no period end is as of today (same as the header balance); future-dated rows still list.
+- `moneyAccounts.error` is the accounts fetch only (it gates `useMoneyAccounts`' auto-fetch); balance failures go to `balancesError`. The page banner shows `error ?? balancesError`. `fetchMoneyAccounts` is skipped while one is in flight (`condition`).
 - Credit card balance = amount owed; partner balance = net contributed (not money held).
 - Entries dated before an account's `opening_date` are ignored (platform: empty date counts all history).
 - Payouts are not movements: they carry a bank id and are assigned in bulk via `assign_payout_bank`.
 - Movements have no UPDATE; correct a mistake by deleting and re-recording.
-- `assign_payout_bank` needs migration 060 applied live.
+- `assign_payout_bank` needs migration 060 applied live, and accounts ≥ 2 + payouts ≥ 2 (the banner is hidden otherwise); it writes one best-effort `payout` audit row (`entityId` = bank id, `metadata.count`).
 
 ## Account profile page (`[id]/page.tsx`)
 

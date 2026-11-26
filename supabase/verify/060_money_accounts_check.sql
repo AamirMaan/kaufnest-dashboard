@@ -87,12 +87,31 @@ DO $$ DECLARE got numeric := pg_temp.bal((SELECT partner FROM v)); BEGIN
   IF got IS DISTINCT FROM 265 THEN RAISE EXCEPTION 'partner balance: expected 265, got %', got; END IF;
 END $$;
 
--- Ledger: closing counts the future row (no p_to), opening at p_from, 7 bank entries.
+-- Partner split: contributed = movements out (300 + 25), withdrawn = movements in (100),
+-- paid_from = the 40 expense paid personally.
+DO $$ DECLARE a jsonb; BEGIN
+  SELECT e INTO a FROM jsonb_array_elements(get_account_balances('EUR') -> 'accounts') e
+  WHERE e ->> 'account_id' = (SELECT partner FROM v)::text;
+  IF (a ->> 'contributed')::numeric IS DISTINCT FROM 325 THEN
+    RAISE EXCEPTION 'partner contributed: expected 325, got %', a ->> 'contributed'; END IF;
+  IF (a ->> 'withdrawn')::numeric IS DISTINCT FROM 100 THEN
+    RAISE EXCEPTION 'partner withdrawn: expected 100, got %', a ->> 'withdrawn'; END IF;
+  IF (a ->> 'paid_from')::numeric IS DISTINCT FROM 40 THEN
+    RAISE EXCEPTION 'partner paid_from: expected 40, got %', a ->> 'paid_from'; END IF;
+END $$;
+
+-- Ledger: with no p_to, closing is as of today (matches the header balance, so the
+-- future-dated 33 is excluded); the row list still shows it: 7 bank entries.
 DO $$ DECLARE l jsonb := get_account_ledger((SELECT bank FROM v), 'EUR', NULL, NULL, 0, 50); BEGIN
-  IF (l ->> 'closing')::numeric IS DISTINCT FROM 1337 THEN
-    RAISE EXCEPTION 'ledger closing: expected 1337, got %', l ->> 'closing'; END IF;
+  IF (l ->> 'closing')::numeric IS DISTINCT FROM 1370 THEN
+    RAISE EXCEPTION 'ledger closing: expected 1370, got %', l ->> 'closing'; END IF;
   IF (l ->> 'total')::int IS DISTINCT FROM 7 THEN
     RAISE EXCEPTION 'ledger entry count: expected 7, got %', l ->> 'total'; END IF;
+END $$;
+-- An explicit future p_to does count the future-dated row: 1370 - 33 = 1337.
+DO $$ DECLARE l jsonb := get_account_ledger((SELECT bank FROM v), 'EUR', NULL, current_date + 10, 0, 50); BEGIN
+  IF (l ->> 'closing')::numeric IS DISTINCT FROM 1337 THEN
+    RAISE EXCEPTION 'ledger closing to future p_to: expected 1337, got %', l ->> 'closing'; END IF;
 END $$;
 DO $$ DECLARE l jsonb := get_account_ledger((SELECT bank FROM v), 'EUR', current_date - 5, NULL, 0, 50); BEGIN
   IF (l ->> 'opening')::numeric IS DISTINCT FROM 1000 THEN

@@ -15,7 +15,8 @@ import { groupAccounts } from "./_lib/balanceDisplay";
 
 export default function AccountsPage() {
   const dispatch = useAppDispatch();
-  const { items, balances, unassigned, loaded, error } = useAppSelector((s) => s.moneyAccounts);
+  const { items, balances, unassigned, loaded, error, balancesError } = useAppSelector((s) => s.moneyAccounts);
+  const loadError = error ?? balancesError;
   const currency = useAppSelector((s) => s.companyProfile.profile?.currency) ?? "EUR";
   const { can } = useAccess();
   const canCreate = can("accounts", 2);
@@ -53,14 +54,14 @@ export default function AccountsPage() {
         }
       />
 
-      {error && (
+      {loadError && (
         <div className="flex items-center justify-between gap-3 rounded-(--radius-card) border border-(--color-border) bg-(--color-surface) p-4">
-          <p className="text-sm text-(--color-text-muted)">{error}</p>
+          <p className="text-sm text-(--color-text-muted)">{loadError}</p>
           <Button variant="secondary" onClick={refresh}><RefreshCw size={15} aria-hidden /> Retry</Button>
         </div>
       )}
 
-      {canCreate && unassigned.payouts > 0 && (
+      {canCreate && can("payouts", 2) && unassigned.payouts > 0 && (
         <AssignPayoutBankBanner count={unassigned.payouts} banks={banks} onAssigned={refresh} />
       )}
 

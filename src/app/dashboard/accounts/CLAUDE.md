@@ -11,14 +11,14 @@ balance functions and `assign_payout_bank(p_account_id) → int`.
 - `_components/AccountCard.tsx` — card linking to `[id]`, balance in danger colour when `isBalanceWarning`
 - `_components/AccountFormModal.tsx` — add/edit account (kind locked on edit)
 - `_components/RecordMovementModal.tsx` — insert into `money_movements`; `initial` pre-fills
-- `_components/AssignPayoutBankBanner.tsx` — one-shot RPC assigning bank-less payouts
+- `_components/AssignPayoutBankBanner.tsx` — one-shot RPC assigning bank-less payouts (shown with accounts ≥ 2 and payouts ≥ 2; writes an audit row)
 - `_lib/movementRules.ts` — movement types, allowed from/to kinds, form validation + insert payload
 - `_lib/accountForm.ts` — account form state, validation, insert/update payloads
 - `_lib/balanceDisplay.ts` — group labels, captions, warning rule, `groupAccounts`
 - `_lib/ledgerRows.ts`, `_lib/ledgerFilters.ts` — ledger parsing and filters
 - `_lib/accountErrors.ts` — client-safe error copy for RPC/DB errors
 - `_store/accountLedgerSlice.ts` — per-account ledger (ignores stale responses)
-- `[id]/page.tsx`, `_components/PartnerSplit.tsx` — account profile: balance header, Edit/Archive, per-kind actions, period filter, paged ledger with movement delete; `PartnerSplit` = direct vs paid-personally + all partners' net (reads `[id]` via `useParams`)
+- `[id]/page.tsx`, `_components/PartnerSplit.tsx` — account profile: balance header, Edit/Archive, per-kind actions, period filter, paged ledger with movement delete; `PartnerSplit` = paid in (`contributed`) / paid personally (`paid_from`) / taken out (`withdrawn`) + all partners' net (reads `[id]` via `useParams`)
 
 ## Data flow
 

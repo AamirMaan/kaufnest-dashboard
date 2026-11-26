@@ -5,10 +5,14 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/FormFields";
 import { useToast } from "@/components/ui/Toast";
 import { createTenantClient } from "@/lib/supabase/client";
+import { writeAuditLog } from "@/lib/utils/audit";
+import { useAppDispatch } from "@/store/hooks";
+import { addAuditLog } from "@/store/slices/auditLogsSlice";
 import type { MoneyAccount } from "@/types";
 import { accountErrorMessage } from "../_lib/accountErrors";
 
 export function AssignPayoutBankBanner({ count, banks, onAssigned }: { count: number; banks: MoneyAccount[]; onAssigned: () => void }) {
+  const dispatch = useAppDispatch();
   const { success, error: toastError } = useToast();
   const [bankId, setBankId] = useState("");
   const [saving, setSaving] = useState(false);
@@ -22,6 +26,18 @@ export function AssignPayoutBankBanner({ count, banks, onAssigned }: { count: nu
       if (error) {
         toastError("Couldn't assign the bank", accountErrorMessage(error, "Please try again."));
         return;
+      }
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const log = await writeAuditLog(supabase, {
+            userId: user.id, userEmail: user.email ?? "", action: "update",
+            entityType: "payout", entityId: bankId, metadata: { bulk_assign_to_account: bankId, count: data },
+          });
+          if (log) dispatch(addAuditLog(log));
+        }
+      } catch {
+        // audit trail is secondary
       }
       success("Payouts assigned", `${data ?? count} payouts now go to ${banks.find((b) => b.id === bankId)?.name}.`);
       onAssigned();

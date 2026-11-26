@@ -12,6 +12,7 @@ export function useMoneyAccounts() {
   const canSee = can("accounts", 1);
   const { items, loaded, isFetching, error } = useAppSelector((s) => s.moneyAccounts);
 
+  // `error` is the accounts-list fetch only (balances keep `balancesError`).
   useEffect(() => {
     if (canSee && !loaded && !isFetching && !error) dispatch(fetchMoneyAccounts());
   }, [canSee, loaded, isFetching, error, dispatch]);

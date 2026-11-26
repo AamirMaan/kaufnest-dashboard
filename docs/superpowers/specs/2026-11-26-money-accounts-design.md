@@ -125,8 +125,13 @@ Both take `p_currency` (the company base currency, as every overview RPC
 does; all EUR today) and are `SECURITY DEFINER` plpgsql guarded by
 `current_user_access('accounts') >= 1` (NULL otherwise). Definer, because a
 balance built under the caller's RLS would silently drop the rows of any
-section they can't read and show a wrong number. Consequence: an Accounts
-viewer sees expense/purchase titles in the ledger even without those sections.
+section they can't read and show a wrong number. Every row and amount stays,
+but `get_account_ledger` masks a row's details when the caller lacks View on
+its source section (expense → expenses, purchase → purchases, payout →
+payouts, sales → orders): label becomes the generic 'Expense'/'Purchase'/
+'Payout'/'Sales earned', counterparty and notes are NULL. Movement rows are
+never masked. With no `p_to`, the ledger's `closing` is as of today, matching
+the header balance; the row list still shows future-dated entries.
 
 ## Access
 
@@ -163,15 +168,18 @@ secondary "Record movement". Banner when payouts have no destination bank:
 - Context action: bank → "Transfer / Pay card"; card → "Record payment";
   partner → "Record contribution" / "Record withdrawal"; platform → existing
   `RecordTransferModal`.
-- Partner profile: in-figure split (direct contributions vs paid personally)
-  and a side-by-side net for all partners.
+- Partner profile: in-figure split ("Money paid in" = `contributed`, movements
+  out of the partner; "Costs paid personally" = `paid_from`, which a credit
+  note can make negative; "Taken out" = `withdrawn`, movements in) and a
+  side-by-side net for all partners.
 
 ### Payouts
 
 `RecordTransferModal` (Home, Payouts, platform profile) gains an "Into bank"
 Select (bank accounts; preselected when there is exactly one), written to
 `platform_payouts.to_account_id`. Old payouts are assigned in bulk by the
-SECURITY DEFINER RPC `assign_payout_bank(p_account_id)` (accounts ≥ 2) —
+SECURITY DEFINER RPC `assign_payout_bank(p_account_id)` (accounts ≥ 2 and
+payouts ≥ 2; the banner shows only with both, and writes one audit row) —
 `platform_payouts` keeps having no UPDATE policy.
 
 ### `RecordMovementModal`

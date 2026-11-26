@@ -41,9 +41,13 @@ describe("parseBalances", () => {
   it("coerces numeric strings and defaults missing counts", () => {
     expect(parseBalances({ accounts: [{ account_id: "b1", balance: "12.50", money_in: 20, money_out: "7.5", paid_from: null }] }))
       .toEqual({
-        accounts: [{ account_id: "b1", balance: 12.5, money_in: 20, money_out: 7.5, paid_from: 0 }],
+        accounts: [{ account_id: "b1", balance: 12.5, money_in: 20, money_out: 7.5, paid_from: 0, contributed: 0, withdrawn: 0 }],
         unassigned_expenses: 0, unassigned_purchases: 0, unassigned_payouts: 0,
       });
+  });
+  it("coerces partner contributed/withdrawn", () => {
+    const r = parseBalances({ accounts: [{ account_id: "p1", balance: 265, money_in: 100, money_out: 365, paid_from: "-40", contributed: "325", withdrawn: "abc" }] });
+    expect(r.accounts[0]).toMatchObject({ paid_from: -40, contributed: 325, withdrawn: 0 });
   });
   it("returns an empty result for null", () => {
     expect(parseBalances(null).accounts).toEqual([]);

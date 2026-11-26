@@ -280,8 +280,15 @@ BEGIN
                                                        p_offset int, p_limit int)
     RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = %1$I AS $f$
     DECLARE acct money_accounts; v_sign int; result jsonb;
+            v_exp int; v_pur int; v_pay int; v_ord int;
     BEGIN
       IF current_user_access('accounts') < 1 THEN RETURN NULL; END IF;
+      -- Definer RPC: rows from sections the caller cannot view keep their
+      -- amounts (balances stay right) but lose their descriptive fields.
+      v_exp := current_user_access('expenses');
+      v_pur := current_user_access('purchases');
+      v_pay := current_user_access('payouts');
+      v_ord := current_user_access('orders');
       SELECT * INTO acct FROM money_accounts WHERE id = p_account_id;
       IF NOT FOUND THEN RETURN NULL; END IF;
       v_sign := CASE WHEN acct.kind IN ('bank', 'platform') THEN 1 ELSE -1 END;
@@ -300,20 +307,32 @@ BEGIN
         WHERE (p_from IS NULL OR entry_date >= p_from) AND (p_to IS NULL OR entry_date <= p_to)
       ),
       pg AS (
-        SELECT * FROM period
+        SELECT period.*,
+               CASE period.source WHEN 'expense' THEN v_exp < 1 WHEN 'purchase' THEN v_pur < 1
+                                  WHEN 'payout' THEN v_pay < 1 WHEN 'sales' THEN v_ord < 1
+                                  ELSE false END AS masked
+        FROM period
         ORDER BY entry_date DESC, created_at DESC, source_id DESC
         OFFSET greatest(coalesce(p_offset, 0), 0) LIMIT least(greatest(coalesce(p_limit, 50), 1), 200)
       )
       SELECT jsonb_build_object(
         'opening', acct.opening_balance + coalesce((SELECT sum(delta) FROM e WHERE p_from IS NOT NULL AND entry_date < p_from), 0),
-        'closing', acct.opening_balance + coalesce((SELECT sum(delta) FROM e WHERE p_to IS NULL OR entry_date <= p_to), 0),
+        'closing', acct.opening_balance + coalesce((SELECT sum(delta) FROM e WHERE entry_date <= coalesce(p_to, current_date)), 0),
         'money_in', coalesce((SELECT sum(amount_in) FROM period), 0),
         'money_out', coalesce((SELECT sum(amount_out) FROM period), 0),
         'total', (SELECT count(*) FROM period),
         'rows', coalesce((SELECT jsonb_agg(jsonb_build_object(
-                   'date', entry_date, 'source', source, 'source_id', source_id, 'label', label,
-                   'counterparty', counterparty, 'amount_in', amount_in, 'amount_out', amount_out,
-                   'running_balance', running_balance, 'notes', notes, 'created_by', created_by)
+                   'date', entry_date, 'source', source, 'source_id', source_id,
+                   'label', CASE WHEN NOT masked THEN label
+                                 WHEN source = 'expense' THEN 'Expense'
+                                 WHEN source = 'purchase' THEN 'Purchase'
+                                 WHEN source = 'payout' THEN 'Payout'
+                                 ELSE 'Sales earned' END,
+                   'counterparty', CASE WHEN masked THEN NULL ELSE counterparty END,
+                   'amount_in', amount_in, 'amount_out', amount_out,
+                   'running_balance', running_balance,
+                   'notes', CASE WHEN masked THEN NULL ELSE notes END,
+                   'created_by', created_by)
                    ORDER BY entry_date DESC, created_at DESC, source_id DESC) FROM pg), '[]'::jsonb)
       ) INTO result;
       RETURN result;
@@ -332,13 +351,17 @@ BEGIN
                    'balance', a.opening_balance + coalesce(t.delta, 0),
                    'money_in', coalesce(t.mi, 0),
                    'money_out', coalesce(t.mo, 0),
-                   'paid_from', coalesce(t.pf, 0)))
+                   'paid_from', coalesce(t.pf, 0),
+                   'contributed', coalesce(t.ct, 0),
+                   'withdrawn', coalesce(t.wd, 0)))
           FROM money_accounts a
           LEFT JOIN LATERAL (
             SELECT sum((x.amount_in - x.amount_out) * CASE WHEN a.kind IN ('bank', 'platform') THEN 1 ELSE -1 END) AS delta,
                    sum(x.amount_in) AS mi,
                    sum(x.amount_out) AS mo,
-                   sum(x.amount_out - x.amount_in) FILTER (WHERE x.source IN ('expense', 'purchase')) AS pf
+                   sum(x.amount_out - x.amount_in) FILTER (WHERE x.source IN ('expense', 'purchase')) AS pf,
+                   sum(x.amount_out) FILTER (WHERE x.source = 'movement') AS ct,
+                   sum(x.amount_in) FILTER (WHERE x.source = 'movement') AS wd
             FROM money_account_entries(a.id, p_currency) x
             WHERE x.entry_date <= current_date  -- balance as of today, like the Home card; ledger still shows future rows
           ) t ON true), '[]'::jsonb),
@@ -354,7 +377,7 @@ BEGIN
     RETURNS int LANGUAGE plpgsql SECURITY DEFINER SET search_path = %1$I AS $f$
     DECLARE n int;
     BEGIN
-      IF current_user_access('accounts') < 2 THEN
+      IF current_user_access('accounts') < 2 OR current_user_access('payouts') < 2 THEN
         RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = 'insufficient_privilege';
       END IF;
       IF (SELECT kind FROM money_accounts WHERE id = p_account_id AND NOT archived) IS DISTINCT FROM 'bank' THEN

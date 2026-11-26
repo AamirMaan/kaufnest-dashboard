@@ -170,6 +170,10 @@ export interface AccountBalance {
   money_out: number;
   /** Expenses + purchases paid from this account (partner: "paid personally"). */
   paid_from: number;
+  /** Movements out of this account (partner: "money paid in"). */
+  contributed: number;
+  /** Movements into this account (partner: "taken out"). */
+  withdrawn: number;
 }
 
 export interface AccountBalancesResult {

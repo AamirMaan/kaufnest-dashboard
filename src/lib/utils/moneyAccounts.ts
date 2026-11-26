@@ -82,6 +82,8 @@ export function parseBalances(raw: unknown): AccountBalancesResult {
         money_in: num(r.money_in),
         money_out: num(r.money_out),
         paid_from: num(r.paid_from),
+        contributed: num(r.contributed),
+        withdrawn: num(r.withdrawn),
       }),
     ),
     unassigned_expenses: num(obj.unassigned_expenses),

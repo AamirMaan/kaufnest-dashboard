@@ -3,6 +3,7 @@ import { createTenantClient } from "@/lib/supabase/client";
 import { fetchAllRowsOrThrow } from "@/lib/utils/fetchAllRows";
 import { parseBalances } from "@/lib/utils/moneyAccounts";
 import type { AccountBalance, AccountBalancesResult, MoneyAccount } from "@/types";
+import type { RootState } from "@/store/store";
 
 export const MONEY_ACCOUNTS_LOAD_ERROR = "Could not load accounts.";
 export const BALANCES_LOAD_ERROR = "Could not load account balances.";
@@ -16,7 +17,9 @@ interface MoneyAccountsState {
   loaded: boolean;
   balancesLoaded: boolean;
   isFetching: boolean;
+  /** Accounts list fetch only — balances have their own error. */
   error: string | null;
+  balancesError: string | null;
 }
 
 const initialState: MoneyAccountsState = {
@@ -27,6 +30,7 @@ const initialState: MoneyAccountsState = {
   balancesLoaded: false,
   isFetching: false,
   error: null,
+  balancesError: null,
 };
 
 export const fetchMoneyAccounts = createAsyncThunk("moneyAccounts/fetch", async () => {
@@ -43,6 +47,12 @@ export const fetchMoneyAccounts = createAsyncThunk("moneyAccounts/fetch", async 
   } catch {
     throw new Error(MONEY_ACCOUNTS_LOAD_ERROR);
   }
+}, {
+  // Several consumers mount useMoneyAccounts at once; one fetch is enough.
+  condition: (_, { getState }) => {
+    const s = (getState() as RootState).moneyAccounts;
+    return !s.isFetching;
+  },
 });
 
 export const fetchAccountBalances = createAsyncThunk(
@@ -81,6 +91,9 @@ export const moneyAccountsSlice = createSlice({
         state.isFetching = false;
         state.error = MONEY_ACCOUNTS_LOAD_ERROR;
       })
+      .addCase(fetchAccountBalances.pending, (state) => {
+        state.balancesError = null;
+      })
       .addCase(fetchAccountBalances.fulfilled, (state, action) => {
         state.balances = Object.fromEntries(action.payload.accounts.map((b) => [b.account_id, b]));
         state.unassigned = {
@@ -91,7 +104,7 @@ export const moneyAccountsSlice = createSlice({
         state.balancesLoaded = true;
       })
       .addCase(fetchAccountBalances.rejected, (state) => {
-        state.error = BALANCES_LOAD_ERROR;
+        state.balancesError = BALANCES_LOAD_ERROR;
       });
   },
 });
