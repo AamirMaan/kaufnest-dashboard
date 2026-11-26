@@ -36,6 +36,11 @@ import type { MovementForm } from "../_lib/movementRules";
 
 export default function AccountProfilePage() {
   const { id } = useParams<{ id: string }>();
+  // Keyed by id so filters, open modals and other local state reset when navigating between accounts.
+  return <AccountProfile key={id} id={id} />;
+}
+
+function AccountProfile({ id }: { id: string }) {
   const dispatch = useAppDispatch();
   const { success, error: toastError } = useToast();
   const currency = useAppSelector((s) => s.companyProfile.profile?.currency) ?? "EUR";
