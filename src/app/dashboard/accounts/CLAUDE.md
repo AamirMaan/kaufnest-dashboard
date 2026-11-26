@@ -18,7 +18,7 @@ balance functions and `assign_payout_bank(p_account_id) → int`.
 - `_lib/ledgerRows.ts`, `_lib/ledgerFilters.ts` — ledger parsing and filters
 - `_lib/accountErrors.ts` — client-safe error copy for RPC/DB errors
 - `_store/accountLedgerSlice.ts` — per-account ledger (ignores stale responses)
-- `[id]/page.tsx`, `_components/PartnerSplit.tsx` — account detail (Task 10, not yet present)
+- `[id]/page.tsx`, `_components/PartnerSplit.tsx` — account profile: balance header, Edit/Archive, per-kind actions, period filter, paged ledger with movement delete; `PartnerSplit` = direct vs paid-personally + all partners' net (reads `[id]` via `useParams`)
 
 ## Data flow
 
