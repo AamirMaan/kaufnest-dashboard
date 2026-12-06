@@ -59,6 +59,7 @@ export interface ExpenseReceipt {
 
 export interface Expense {
   id: string;
+  paid_from_account_id?: string | null; // 060 money_accounts.id
   title: string;
   amount: number;
   currency: Currency;
@@ -130,12 +131,88 @@ export interface PlatformPayout {
   notes: string | null;
   created_by: string;
   created_at: string;
+  to_account_id?: string | null; // 060
+}
+
+export type MoneyAccountKind = "bank" | "credit_card" | "platform" | "partner";
+export type MoneyMovementType = "card_payment" | "contribution" | "withdrawal" | "transfer";
+
+export interface MoneyAccount {
+  id: string;
+  name: string;
+  kind: MoneyAccountKind;
+  platform: "ebay" | "amazon" | null;
+  opening_balance: number;
+  /** Balance is `opening_balance` as of this date; null = all history (platform accounts). */
+  opening_date: string | null;
+  archived: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface MoneyMovement {
+  id: string;
+  date: string;
+  amount: number;
+  type: MoneyMovementType;
+  from_account_id: string;
+  to_account_id: string;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+/** One account in get_account_balances (060). card = owed, partner = net contributed. */
+export interface AccountBalance {
+  account_id: string;
+  balance: number;
+  money_in: number;
+  money_out: number;
+  /** Expenses + purchases paid from this account (partner: "paid personally"). */
+  paid_from: number;
+  /** Movements out of this account (partner: "money paid in"). */
+  contributed: number;
+  /** Movements into this account (partner: "taken out"). */
+  withdrawn: number;
+}
+
+export interface AccountBalancesResult {
+  accounts: AccountBalance[];
+  unassigned_expenses: number;
+  unassigned_purchases: number;
+  unassigned_payouts: number;
+}
+
+export type LedgerSource = "movement" | "payout" | "expense" | "purchase" | "sales";
+
+export interface LedgerRow {
+  key: string;
+  date: string;
+  source: LedgerSource;
+  source_id: string | null;
+  label: string;
+  counterparty: string | null;
+  amount_in: number;
+  amount_out: number;
+  running_balance: number;
+  notes: string | null;
+  created_by: string | null;
+}
+
+export interface AccountLedger {
+  opening: number;
+  closing: number;
+  money_in: number;
+  money_out: number;
+  total: number;
+  rows: LedgerRow[];
 }
 
 export type Platform = "amazon" | "ebay" | "etsy" | "shopify" | "other";
 
 export interface Purchase {
   id: string;
+  paid_from_account_id?: string | null; // 060 money_accounts.id
   product_name: string;
   product_id: string | null; // products.id — links to Inventory, optional
   quantity: number;
@@ -339,7 +416,7 @@ export type AuditAction =
   | "permission_change"
   | "status_change";
 
-export type AuditEntity = "expense" | "purchase" | "sale" | "user" | "product" | "message" | "shipment" | "stock_location" | "stock_transfer" | "inventory_settings" | "payout";
+export type AuditEntity = "expense" | "purchase" | "sale" | "user" | "product" | "message" | "shipment" | "stock_location" | "stock_transfer" | "inventory_settings" | "payout" | "money_account" | "money_movement";
 
 export interface AuditLog {
   id: string;

@@ -190,3 +190,7 @@ staleness in the `setFilter(key, value)` pattern this page already uses).
   specifically has its own **inner** try/catch, so an audit-log failure
   after a successful purchase write can't retroactively turn that save into
   a failure toast.
+
+## Gotchas — "Paid from" (money accounts)
+
+- Paid from is optional (null = Unassigned); the remembered default is applied during render on open, not in an effect (`react-hooks/set-state-in-effect`). eBay Finances charges get the eBay account from a DB trigger (060), not from code. Platform accounts are excluded (`excludePlatform`): stock is never bought with a platform balance.

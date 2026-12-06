@@ -10,7 +10,7 @@ import { hasMessagingAndListings, hasPlatformIntegrations, type PlanEntitlements
 
 export type Section =
   | "overview" | "analytics" | "orders" | "expenses" | "purchases" | "inventory"
-  | "payouts" | "integrations" | "listings" | "messages" | "audit_logs" | "settings";
+  | "payouts" | "accounts" | "integrations" | "listings" | "messages" | "audit_logs" | "settings";
 export type AccessLevel = 0 | 1 | 2 | 3;
 export type AccessMap = Record<Section, AccessLevel>;
 
@@ -33,6 +33,7 @@ export const SECTIONS: SectionDef[] = [
   { key: "purchases", label: "Purchases", levels: [0, 1, 2, 3], routes: ["/dashboard/purchases"], description: "Inventory purchases" },
   { key: "inventory", label: "Inventory", levels: [0, 1, 2, 3], routes: ["/dashboard/inventory"], description: "Products, stock, locations, transfers" },
   { key: "payouts", label: "Payouts", levels: [0, 1, 2, 3], routes: ["/dashboard/payouts"], description: "Recorded eBay/Amazon transfers" },
+  { key: "accounts", label: "Accounts", levels: [0, 1, 2, 3], routes: ["/dashboard/accounts"], description: "Bank, card, platform and partner balances" },
   { key: "integrations", label: "Integrations", levels: [0, 2], routes: ["/dashboard/integrations"], description: "eBay/Amazon connections, Review Orders" },
   { key: "listings", label: "Listings", levels: [0, 2], routes: ["/dashboard/listings"], description: "eBay listings" },
   { key: "messages", label: "Messages", levels: [0, 2], routes: ["/dashboard/messages"], description: "eBay buyer messages" },
@@ -55,7 +56,7 @@ export const ROLE_DEFAULTS: Record<UserRole, AccessMap> = {
   admin: maxMap(),
   accountant: {
     overview: 1, analytics: 1, orders: 2, expenses: 2, purchases: 2, inventory: 2,
-    payouts: 1, integrations: 0, listings: 0, messages: 0, audit_logs: 0, settings: 1,
+    payouts: 1, accounts: 1, integrations: 0, listings: 0, messages: 0, audit_logs: 0, settings: 1,
   },
 };
 

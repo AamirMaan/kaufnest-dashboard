@@ -13,6 +13,8 @@ export interface TransferForm {
   amount: string;
   date: string;
   notes: string;
+  /** Bank account id the payout landed in, or "" when not specified. */
+  toAccountId: string;
 }
 
 function parsedAmount(amount: string): number {
@@ -37,5 +39,6 @@ export function transferInsertPayload(f: TransferForm, userId: string) {
     date: f.date,
     notes: f.notes.trim() || null,
     created_by: userId,
+    to_account_id: f.toAccountId || null,
   };
 }

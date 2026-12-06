@@ -1,5 +1,6 @@
 "use client";
 
+import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -15,6 +16,7 @@ import { vatAmountFromGross } from "@/lib/utils/currency";
 import { useAdvancedInventory } from "@/app/dashboard/inventory/_store/useAdvancedInventory";
 import { inventoryErrorMessage } from "@/lib/inventory/inventoryErrors";
 import { isTrackedByLedger } from "@/app/dashboard/inventory/_lib/advancedInventory";
+import { PaidFromField } from "@/components/accounts/PaidFromField";
 import { PurchaseInventoryFields } from "./PurchaseInventoryFields";
 import {
   isPurchaseInventoryFieldsValid,
@@ -44,6 +46,7 @@ interface FormState {
   vat_included: boolean;
   vat_rate: string;
   reason: string;
+  paid_from_account_id: string;
 }
 
 function purchaseToForm(p: Purchase, defaultVatRate: number): FormState {
@@ -59,12 +62,14 @@ function purchaseToForm(p: Purchase, defaultVatRate: number): FormState {
     vat_included: p.vat_rate != null,
     vat_rate: p.vat_rate != null ? String(p.vat_rate) : String(defaultVatRate),
     reason: "",
+    paid_from_account_id: p.paid_from_account_id ?? "",
   };
 }
 
 const blankForm: FormState = {
   product_name: "", product_id: "", quantity: "1", total_amount: "", currency: "EUR",
   vendor: "", date: "", description: "", vat_included: false, vat_rate: "0", reason: "",
+  paid_from_account_id: "",
 };
 
 export function EditPurchaseModal({ purchase, onClose, onSuccess }: Props) {
@@ -142,6 +147,7 @@ export function EditPurchaseModal({ purchase, onClose, onSuccess }: Props) {
           description: form.description.trim() || null,
           vat_rate: form.vat_included ? vatRate : null,
           vat_amount: form.vat_included ? vatAmount : null,
+          paid_from_account_id: form.paid_from_account_id || null,
           ...(tracksStock ? purchaseInventoryPayload(inv) : {}),
         })
         .eq("id", purchase.id)
@@ -149,7 +155,7 @@ export function EditPurchaseModal({ purchase, onClose, onSuccess }: Props) {
         .single<Purchase>();
 
       if (dbError) {
-        setError(inventoryErrorMessage(dbError, "Could not save the purchase."));
+        setError(dbError.message?.includes("MONEY_") ? accountErrorMessage(dbError, "Could not save the purchase.") : inventoryErrorMessage(dbError, "Could not save the purchase."));
         return;
       }
 
@@ -251,6 +257,13 @@ export function EditPurchaseModal({ purchase, onClose, onSuccess }: Props) {
             <Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)} required />
           </Field>
         </Row>
+
+        <PaidFromField
+          value={form.paid_from_account_id}
+          onChange={(id) => set("paid_from_account_id", id)}
+          excludePlatform
+          currentId={purchase?.paid_from_account_id ?? null}
+        />
 
         <Row>
           <Field label="Quantity" required>

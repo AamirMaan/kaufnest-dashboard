@@ -260,6 +260,7 @@ tenant hasn't had migration 046 applied yet.
 
 ## Shared dependencies (live outside this folder on purpose)
 
+- `components/accounts/{PaidFromField,useMoneyAccounts}` and `lib/utils/moneyAccounts` — the "Paid from" Select in the Add/Edit modals, the remembered default, and the list page's "Paid from" detail column (hidden without Accounts: View).
 - `lib/utils/expenseCategories.ts` — `EXPENSE_CATEGORIES` (single category list;
   page, Add/Edit modals and the import parser alias it) and
   `expenseCategoryLabel(c)` (use for every category label; never

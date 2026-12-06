@@ -41,3 +41,5 @@ Delete ≥ 3. There is no UPDATE policy, so payouts are not editable.
 ## Tests
 
 `npx jest dashboard/payouts`
+
+Payouts carry `to_account_id` (the bank the money landed in, optional; 060 trigger rejects a non-bank with `MONEY_PAYOUT_NOT_BANK`). `RecordTransferModal` shows an "Into bank" Select only with Accounts: View and >= 1 active bank; a single bank is preselected.

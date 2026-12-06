@@ -673,3 +673,7 @@ staleness in the `setFilter(key, value)` pattern this page already uses).
   the page filter, Add/Edit modals and the import parser. `platform_fees` is
   TS-only (`expenses.category` has no DB CHECK), and rows with `external_ref`
   set (plus `connection_id`) were imported by the eBay charge sync (058).
+
+## Gotchas — "Paid from" (money accounts)
+
+- Paid from is optional (null = Unassigned); the remembered default is applied during render on open, not in an effect (`react-hooks/set-state-in-effect`). eBay Finances charges get the eBay account from a DB trigger (060), not from code.

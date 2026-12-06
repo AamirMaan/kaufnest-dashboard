@@ -1,7 +1,7 @@
 import { isTransferFormValid, localDateISO, transferInsertPayload, type TransferForm } from "./recordTransfer";
 
 const form = (over: Partial<TransferForm> = {}): TransferForm => ({
-  platform: "ebay", currency: "EUR", amount: "100.00", date: "2026-10-08", notes: "", ...over,
+  platform: "ebay", currency: "EUR", amount: "100.00", date: "2026-10-08", notes: "", toAccountId: "", ...over,
 });
 
 describe("isTransferFormValid", () => {
@@ -25,11 +25,15 @@ describe("isTransferFormValid", () => {
 describe("transferInsertPayload", () => {
   it("parses the amount, trims notes and stamps the user", () => {
     expect(transferInsertPayload(form({ amount: "12.5", notes: "  ref 42 " }), "u1")).toEqual({
-      platform: "ebay", amount: 12.5, currency: "EUR", date: "2026-10-08", notes: "ref 42", created_by: "u1",
+      platform: "ebay", amount: 12.5, currency: "EUR", date: "2026-10-08", notes: "ref 42", created_by: "u1", to_account_id: null,
     });
   });
   it("stores blank notes as null", () => {
     expect(transferInsertPayload(form({ notes: "   " }), "u1").notes).toBeNull();
+  });
+  it("writes the chosen bank, or null when none", () => {
+    expect(transferInsertPayload(form({ toAccountId: "b1" }), "u1").to_account_id).toBe("b1");
+    expect(transferInsertPayload(form({ toAccountId: "" }), "u1").to_account_id).toBeNull();
   });
   it("throws on an invalid form rather than inserting garbage", () => {
     expect(() => transferInsertPayload(form({ platform: "" }), "u1")).toThrow();

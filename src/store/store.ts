@@ -12,6 +12,8 @@ import { companyProfileSlice } from "./slices/companyProfileSlice";
 import { integrationsSlice } from "@/app/dashboard/integrations/_store/integrationsSlice";
 import { dropshippingSlice } from "@/app/dashboard/dropshipping/_store/dropshippingSlice";
 import { payoutsSlice } from "@/app/dashboard/payouts/_store/payoutsSlice";
+import { moneyAccountsSlice } from "./slices/moneyAccountsSlice";
+import { accountLedgerSlice } from "@/app/dashboard/accounts/_store/accountLedgerSlice";
 import { listingsSlice } from "@/app/dashboard/listings/_store/listingsSlice";
 import { messagesSlice } from "@/app/dashboard/messages/_store/messagesSlice";
 import { notificationsSlice } from "./slices/notificationsSlice";
@@ -33,6 +35,8 @@ export const makeStore = () =>
       integrations: integrationsSlice.reducer,
       dropshipping: dropshippingSlice.reducer,
       payouts: payoutsSlice.reducer,
+      moneyAccounts: moneyAccountsSlice.reducer,
+      accountLedger: accountLedgerSlice.reducer,
       listings: listingsSlice.reducer,
       messages: messagesSlice.reducer,
       notifications: notificationsSlice.reducer,

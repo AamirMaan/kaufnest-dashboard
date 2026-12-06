@@ -125,7 +125,7 @@ New shared code from the migration:
   service-role RPC `enable_advanced_inventory`. The ledger itself is Postgres
   triggers — see `supabase/migrations/047_advanced_inventory.sql`.
 - `src/lib/permissions/` (2026-09-30) — section permissions. `sections.ts`
-  (pure: 12 sections, levels 0–3, `ROLE_DEFAULTS` mirroring migration 055,
+  (pure: 13 sections, levels 0–3, `ROLE_DEFAULTS` mirroring migration 055,
   `effectiveAccess`, `sectionForPath`, plan ceiling), `requireSectionAccess.ts`
   (server-only route guard via the `current_user_access` RPC). The database
   (055's `install_section_permissions`) is the enforcement.
@@ -413,6 +413,7 @@ you left off instead of re-deriving everything from scratch.
 | `src/app/dashboard/expenses/` | `/dashboard/expenses` | expense records + `expensesSlice` |
 | `src/app/dashboard/purchases/` | `/dashboard/purchases` | inventory purchases + `purchasesSlice` |
 | `src/app/dashboard/payouts/` | `/dashboard/payouts` | recorded eBay/Amazon payout history + `payoutsSlice` (record ≥ 2, delete ≥ 3 on section `payouts`) |
+| `src/app/dashboard/accounts/` | `/dashboard/accounts`, `/dashboard/accounts/[id]` | money accounts (banks, cards, platforms, partners): balances, movements, ledger + `moneyAccountsSlice` (shared) / `accountLedgerSlice` (section `accounts`: record ≥ 2) |
 | `src/app/dashboard/inventory/` | `/dashboard/inventory` | product catalog + stock levels + `inventorySlice` (linked from Purchases/Sales; stock synced via DB triggers) |
 | `src/app/dashboard/users/` | `/dashboard/users` | user invites/roles/permission overrides/deactivation + `usersSlice` |
 | `src/app/dashboard/audit-logs/` | `/dashboard/audit-logs` | activity-trail viewer (slice is shared, see below) |
@@ -459,6 +460,8 @@ owns it. Current shared locations:
 - `src/store/{store.ts,hooks.ts,StoreProvider.tsx}` + `src/store/slices/{auditLogsSlice,currentUserSlice}`
   — `auditLogsSlice` is written to by every CRUD feature; `currentUserSlice` is
   read directly by Sales/Expenses/Purchases for role checks
+- `src/store/slices/moneyAccountsSlice` + `src/lib/utils/moneyAccounts.ts` — shared money-accounts state (items, balances) and client-safe helpers (kind labels, "Paid from" options/defaults, `parseBalances`); read by Accounts, Expenses and Purchases
+- `src/components/accounts/useMoneyAccounts.ts` — hook that loads the accounts once (gated on `accounts` access) and exposes `nameOf`
 - `src/lib/*` — Supabase clients, `utils/{audit,currency,date,filters,permissions,generateInvoice,fetchAllRows,activeAccounts,integrationErrors,platformAccounts}`
   (`activeAccounts` = which connected eBay/Amazon accounts the plan cap leaves active; `integrationErrors` = client-safe `INTEGRATION_ACCOUNT_*` error copy; `platformAccounts` = account labels/options for Orders filters and pickers, `UNASSIGNED_ACCOUNT` sentinel)
   (`generateInvoice` is also used by the shared `InvoiceModal`, both read

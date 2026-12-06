@@ -233,6 +233,7 @@ insert/update payload gets `{}` spread in (i.e. nothing added) via
 
 ## Shared dependencies (live outside this folder on purpose)
 
+- `components/accounts/{PaidFromField,useMoneyAccounts}` and `lib/utils/moneyAccounts` — the "Paid from" Select in the Add/Edit modals, the remembered default, and the list page's "Paid from" detail column (hidden without Accounts: View).
 - `components/ui/*` — `Modal`, `Button`, `FormFields` (incl. `Checkbox`),
   `DataTable`, `FilterBar`, `Pagination`, `Toast`
 - `components/modals/{DeleteConfirmModal,InvoiceModal}` — shared with Sales and

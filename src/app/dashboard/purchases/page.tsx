@@ -26,6 +26,7 @@ import { exportToCsv } from "@/lib/utils/csv";
 import { fetchAllRows } from "@/lib/utils/fetchAllRows";
 import { fetchEarliestYear } from "@/lib/utils/fetchEarliestYear";
 import { formatDate } from "@/lib/utils/date";
+import { useMoneyAccounts } from "@/components/accounts/useMoneyAccounts";
 import {
   isDefaultFilters,
   DEFAULT_PURCHASE_FILTERS,
@@ -197,6 +198,7 @@ export default function PurchasesPage() {
     setDeleteTarget(null);
   }
 
+  const { nameOf, canSee: canSeeAccounts } = useMoneyAccounts();
   const columns = [
     {
       header: "Date",
@@ -294,6 +296,9 @@ export default function PurchasesPage() {
         </div>
       ),
     },
+    ...(canSeeAccounts
+      ? [{ header: "Paid from", detail: true, render: (r: Purchase) => <span className="text-sm text-[var(--color-text-strong)]">{nameOf(r.paid_from_account_id)}</span> }]
+      : []),
   ];
 
   return (

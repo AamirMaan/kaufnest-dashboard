@@ -1,5 +1,6 @@
 "use client";
 
+import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -10,6 +11,7 @@ import { addAuditLog } from "@/store/slices/auditLogsSlice";
 import { createTenantClient } from "@/lib/supabase/client";
 import { writeAuditLog } from "@/lib/utils/audit";
 import { resolveVatAmount } from "../_lib/vatPreservation";
+import { PaidFromField } from "@/components/accounts/PaidFromField";
 import { ReceiptUploader } from "./ReceiptUploader";
 import { useReceiptAutofill } from "./useReceiptAutofill";
 import type { ExpenseCategory, Currency, Expense, ExpenseReceipt } from "@/types";
@@ -38,6 +40,7 @@ interface FormState {
   invoice_number: string;
   reason: string;
   receipts: ExpenseReceipt[];
+  paid_from_account_id: string;
 }
 
 function expenseToForm(e: Expense, defaultVatRate: number): FormState {
@@ -55,13 +58,14 @@ function expenseToForm(e: Expense, defaultVatRate: number): FormState {
     invoice_number: e.invoice_number ?? "",
     reason: "",
     receipts: e.receipts ?? [],
+    paid_from_account_id: e.paid_from_account_id ?? "",
   };
 }
 
 const blankForm: FormState = {
   title: "", amount: "", currency: "EUR", category: "other", vendor: "", date: "",
   description: "", vat_included: false, vat_rate: "0",
-  vendor_vat_number: "", invoice_number: "", reason: "", receipts: [],
+  vendor_vat_number: "", invoice_number: "", reason: "", receipts: [], paid_from_account_id: "",
 };
 
 // A saved expense has no "untouched defaults" the way the Add modal's fresh
@@ -148,13 +152,14 @@ export function EditExpenseModal({ expense, onClose, onSuccess }: Props) {
         vendor_vat_number: form.vendor_vat_number.trim() || null,
         invoice_number: form.invoice_number.trim() || null,
         receipts: form.receipts,
+        paid_from_account_id: form.paid_from_account_id || null,
       })
       .eq("id", expense.id)
       .select()
       .single<Expense>();
 
     if (dbError) {
-      setError(dbError.message);
+      setError(accountErrorMessage(dbError, "Could not save the expense."));
       setSaving(false);
       return;
     }
@@ -275,6 +280,12 @@ export function EditExpenseModal({ expense, onClose, onSuccess }: Props) {
             className={autofill.highlight("vendor")}
           />
         </Field>
+
+        <PaidFromField
+          value={form.paid_from_account_id}
+          onChange={(id) => set("paid_from_account_id", id)}
+          currentId={expense?.paid_from_account_id ?? null}
+        />
 
         <Row>
           <Field label="Invoice Number">

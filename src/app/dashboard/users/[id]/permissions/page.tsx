@@ -50,7 +50,7 @@ export default function UserPermissionsPage({ params }: PageProps) {
   const [resetOpen, setResetOpen] = useState(false);
 
   // Load this user's stored exceptions. Bounded: at most one row per
-  // section (12 sections total) for a single user — never a growth read.
+  // section (13 sections total) for a single user — never a growth read.
   useEffect(() => {
     let cancelled = false;
 
