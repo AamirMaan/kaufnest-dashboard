@@ -429,7 +429,14 @@ BEGIN
           ) t ON true), '[]'::jsonb),
         'unassigned_expenses', (SELECT count(*) FROM expenses WHERE paid_from_account_id IS NULL),
         'unassigned_purchases', (SELECT count(*) FROM purchases WHERE paid_from_account_id IS NULL),
-        'unassigned_payouts', (SELECT count(*) FROM platform_payouts WHERE to_account_id IS NULL AND currency = p_currency)
+        -- Only payouts an active bank could take (assign_payout_bank skips payouts before the bank's opening date);
+        -- with no active bank yet, count them all so the banner can say "add a bank first".
+        'unassigned_payouts', (SELECT count(*) FROM platform_payouts pp
+                               WHERE pp.to_account_id IS NULL AND pp.currency = p_currency
+                                 AND (NOT EXISTS (SELECT 1 FROM money_accounts b WHERE b.kind = 'bank' AND NOT b.archived)
+                                      OR EXISTS (SELECT 1 FROM money_accounts b
+                                                 WHERE b.kind = 'bank' AND NOT b.archived
+                                                   AND (b.opening_date IS NULL OR pp.date >= b.opening_date))))
       );
     END
     $f$$q$, s);
