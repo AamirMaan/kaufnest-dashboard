@@ -164,6 +164,34 @@ BEGIN
   EXECUTE format('DROP TRIGGER IF EXISTS expenses_default_paid_from ON %1$I.expenses', s);
   EXECUTE format('CREATE TRIGGER expenses_default_paid_from BEFORE INSERT ON %1$I.expenses FOR EACH ROW EXECUTE FUNCTION %1$I.expenses_default_paid_from()', s);
 
+  -- Paid-from validation: the UI hides archived/platform accounts, but the DB must refuse them too.
+  -- Only checked when the value changes, so old rows pointing at a later-archived account still save.
+  -- Named expenses_validate_paid_from so it fires after expenses_default_paid_from (alphabetical).
+  EXECUTE format($q$
+    CREATE OR REPLACE FUNCTION %1$I.validate_paid_from_account()
+    RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = %1$I AS $f$
+    DECLARE acct money_accounts;
+    BEGIN
+      IF NEW.paid_from_account_id IS NOT NULL
+         AND (TG_OP = 'INSERT' OR NEW.paid_from_account_id IS DISTINCT FROM OLD.paid_from_account_id) THEN
+        SELECT * INTO acct FROM money_accounts WHERE id = NEW.paid_from_account_id;
+        IF FOUND THEN
+          IF acct.archived THEN
+            RAISE EXCEPTION 'MONEY_ACCOUNT_ARCHIVED' USING ERRCODE = 'check_violation';
+          END IF;
+          IF TG_TABLE_NAME = 'purchases' AND acct.kind = 'platform' THEN
+            RAISE EXCEPTION 'MONEY_PURCHASE_FROM_PLATFORM' USING ERRCODE = 'check_violation';
+          END IF;
+        END IF;
+      END IF;
+      RETURN NEW;
+    END
+    $f$$q$, s);
+  EXECUTE format('DROP TRIGGER IF EXISTS expenses_validate_paid_from ON %1$I.expenses', s);
+  EXECUTE format('CREATE TRIGGER expenses_validate_paid_from BEFORE INSERT OR UPDATE OF paid_from_account_id ON %1$I.expenses FOR EACH ROW EXECUTE FUNCTION %1$I.validate_paid_from_account()', s);
+  EXECUTE format('DROP TRIGGER IF EXISTS purchases_validate_paid_from ON %1$I.purchases', s);
+  EXECUTE format('CREATE TRIGGER purchases_validate_paid_from BEFORE INSERT OR UPDATE OF paid_from_account_id ON %1$I.purchases FOR EACH ROW EXECUTE FUNCTION %1$I.validate_paid_from_account()', s);
+
   EXECUTE format($q$
     UPDATE %1$I.expenses SET paid_from_account_id = (SELECT id FROM %1$I.money_accounts WHERE platform = 'ebay')
     WHERE paid_from_account_id IS NULL AND left(coalesce(external_ref, ''), 5) = 'ebay:'$q$, s);
@@ -342,7 +370,7 @@ BEGIN
                    'amount_in', amount_in, 'amount_out', amount_out,
                    'running_balance', running_balance,
                    'notes', CASE WHEN masked THEN NULL ELSE notes END,
-                   'created_by', created_by)
+                   'created_by', CASE WHEN masked THEN NULL ELSE created_by END)
                    ORDER BY entry_date DESC, created_at DESC, source_id DESC) FROM pg), '[]'::jsonb)
       ) INTO result;
       RETURN result;

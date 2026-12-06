@@ -11,6 +11,7 @@ import { createTenantClient } from "@/lib/supabase/client";
 import { writeAuditLog } from "@/lib/utils/audit";
 import { KIND_LABELS } from "@/lib/utils/moneyAccounts";
 import { localDateISO } from "@/app/dashboard/_lib/recordTransfer";
+import { accountErrorMessage } from "../_lib/accountErrors";
 import type { MoneyAccount } from "@/types";
 import {
   ACCOUNT_KINDS_CREATABLE, accountInsertPayload, accountUpdatePayloadFor, emptyAccountForm, formFromAccount,
@@ -48,7 +49,7 @@ export function AccountFormModal({ account, onClose, onSaved }: Props) {
         : supabase.from("money_accounts").insert(accountInsertPayload(form, user.id));
       const { data, error } = await query.select().single<MoneyAccount>();
       if (error || !data) {
-        toastError(account ? "Failed to save account" : "Failed to add account", "Please try again.");
+        toastError(account ? "Failed to save account" : "Failed to add account", accountErrorMessage(error, "Please try again."));
         return;
       }
       try {

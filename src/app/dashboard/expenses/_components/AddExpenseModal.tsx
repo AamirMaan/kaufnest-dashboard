@@ -1,5 +1,6 @@
 "use client";
 
+import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import { useMemo, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -177,7 +178,7 @@ export function AddExpenseModal({ open, onClose, onSuccess }: Props) {
       .single<Expense>();
 
     if (dbError) {
-      setError(dbError.message);
+      setError(dbError.message.includes("MONEY_") ? accountErrorMessage(dbError, dbError.message) : dbError.message);
       setSaving(false);
       return;
     }

@@ -121,7 +121,7 @@ export function RecordMovementModal({ initial, currency, onClose, onSaved }: Pro
           </Field>
         </Row>
         {fromOptions.length === 0 || toOptions.length === 0 ? (
-          <p className="text-xs text-amber-600">Add the accounts this movement needs first (e.g. a bank and a card for a card payment).</p>
+          <p className="text-xs text-[var(--color-warning-text)]">Add the accounts this movement needs first (e.g. a bank and a card for a card payment).</p>
         ) : null}
         <Row>
           <Field label="Amount" required>

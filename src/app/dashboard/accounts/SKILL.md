@@ -9,7 +9,7 @@
 ## Gotchas
 
 - Balance RPCs are SECURITY DEFINER and guarded by the `accounts` section; a user without access gets an error, not zeros.
-- The ledger masks rows from sections the viewer can't see (generic label, no counterparty/notes) — amounts and balances are unaffected. Don't link a masked row to its source page.
+- The ledger masks rows from sections the viewer can't see (generic label, no counterparty/notes/creator) — amounts and balances are unaffected. Don't link a masked row to its source page.
 - Partner split uses `contributed`/`withdrawn` (movements only) and `paid_from`; never derive "money paid in" from `money_out − paid_from` — a credit note paid personally would land in `money_in`.
 - Ledger period end is `coalesce(p_to, current_date)` for closing, rows, totals and running balance alike; future-dated entries appear only when the user picks a future end date.
 - `moneyAccounts.error` is the accounts fetch only (it gates `useMoneyAccounts`' auto-fetch); balance failures go to `balancesError`. The page banner shows `error ?? balancesError`. `fetchMoneyAccounts` is skipped while one is in flight (`condition`).
@@ -28,3 +28,4 @@
 - Archive toggle and movement delete toast on failure; archive errors go through `accountErrorMessage`, never raw Postgres text.
 - Only `movement` ledger rows are deletable (needs `accounts` level 3); payout/expense/purchase rows are managed on their own pages.
 - Context action per kind: bank -> card_payment from, credit_card -> card_payment to, partner -> withdrawal/contribution, platform -> `RecordTransferModal`.
+- Paid-from is validated in the DB (060 `validate_paid_from_account`, triggers `expenses_validate_paid_from`/`purchases_validate_paid_from`, checked only when the value changes): archived account -> `MONEY_ACCOUNT_ARCHIVED`; purchase from a platform account -> `MONEY_PURCHASE_FROM_PLATFORM`. Expense/Purchase modals map `MONEY_*` errors via `accountErrorMessage`. The expenses trigger name must sort after `expenses_default_paid_from`.

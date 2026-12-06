@@ -127,6 +127,27 @@ DO $$ BEGIN
   END;
   UPDATE money_accounts SET archived = false WHERE id = (SELECT bank2 FROM v);
 END $$;
+-- Purchases can't be paid from a platform account; expenses can't be paid from an archived one.
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO purchases (product_name, quantity, unit_price, total_amount, currency, date, created_by, paid_from_account_id)
+    VALUES ('verify-060 bad purchase', 1, 1, 1, 'EUR', current_date, (SELECT usr FROM v), (SELECT id FROM money_accounts WHERE platform = 'ebay'));
+    RAISE EXCEPTION 'purchase paid from eBay account was accepted';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM <> 'MONEY_PURCHASE_FROM_PLATFORM' THEN RAISE; END IF;
+  END;
+END $$;
+DO $$ BEGIN
+  UPDATE money_accounts SET archived = true WHERE id = (SELECT bank2 FROM v);
+  BEGIN
+    INSERT INTO expenses (title, amount, currency, category, date, created_by, paid_from_account_id)
+    VALUES ('verify-060 bad expense', 1, 'EUR', 'other', current_date, (SELECT usr FROM v), (SELECT bank2 FROM v));
+    RAISE EXCEPTION 'expense paid from archived account was accepted';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM <> 'MONEY_ACCOUNT_ARCHIVED' THEN RAISE; END IF;
+  END;
+  UPDATE money_accounts SET archived = false WHERE id = (SELECT bank2 FROM v);
+END $$;
 DO $$ DECLARE l jsonb := get_account_ledger((SELECT bank FROM v), 'EUR', current_date - 5, NULL, 0, 50); BEGIN
   IF (l ->> 'opening')::numeric IS DISTINCT FROM 1000 THEN
     RAISE EXCEPTION 'ledger opening at p_from: expected 1000, got %', l ->> 'opening'; END IF;

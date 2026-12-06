@@ -1,5 +1,6 @@
 "use client";
 
+import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -154,7 +155,7 @@ export function EditPurchaseModal({ purchase, onClose, onSuccess }: Props) {
         .single<Purchase>();
 
       if (dbError) {
-        setError(inventoryErrorMessage(dbError, "Could not save the purchase."));
+        setError(dbError.message?.includes("MONEY_") ? accountErrorMessage(dbError, "Could not save the purchase.") : inventoryErrorMessage(dbError, "Could not save the purchase."));
         return;
       }
 
