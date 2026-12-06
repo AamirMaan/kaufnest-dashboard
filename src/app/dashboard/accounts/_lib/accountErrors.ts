@@ -6,6 +6,8 @@ const CODES: [string, string][] = [
   ["MONEY_PAYOUT_NOT_BANK", "Payouts can only go to a bank account."],
   ["MONEY_ACCOUNT_KIND_LOCKED", "An account's type can't be changed after it's created."],
   ["MONEY_PLATFORM_OPENING_LOCKED", "eBay and Amazon balances come from your sales and payouts, so their opening balance can't be changed."],
+  ["MONEY_PLATFORM_ARCHIVE_LOCKED", "eBay and Amazon accounts can't be archived."],
+  ["MONEY_ACCOUNTS_ACCESS", "You need Accounts edit access to set 'Paid from'."],
   ["MONEY_PURCHASE_FROM_PLATFORM", "Purchases can't be paid from an eBay or Amazon balance."],
 ];
 

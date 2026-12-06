@@ -62,7 +62,7 @@ export default function AccountsPage() {
       )}
 
       {canCreate && can("payouts", 2) && unassigned.payouts > 0 && (
-        <AssignPayoutBankBanner count={unassigned.payouts} banks={banks} onAssigned={refresh} />
+        <AssignPayoutBankBanner count={unassigned.payouts} banks={banks} currency={currency} onAssigned={refresh} />
       )}
 
       {(unassigned.expenses > 0 || unassigned.purchases > 0) && (

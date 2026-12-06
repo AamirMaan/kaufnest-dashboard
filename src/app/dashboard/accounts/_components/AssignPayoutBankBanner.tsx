@@ -11,7 +11,7 @@ import { addAuditLog } from "@/store/slices/auditLogsSlice";
 import type { MoneyAccount } from "@/types";
 import { accountErrorMessage } from "../_lib/accountErrors";
 
-export function AssignPayoutBankBanner({ count, banks, onAssigned }: { count: number; banks: MoneyAccount[]; onAssigned: () => void }) {
+export function AssignPayoutBankBanner({ count, banks, currency, onAssigned }: { count: number; banks: MoneyAccount[]; currency: string; onAssigned: () => void }) {
   const dispatch = useAppDispatch();
   const { success, error: toastError } = useToast();
   const [bankId, setBankId] = useState("");
@@ -22,7 +22,7 @@ export function AssignPayoutBankBanner({ count, banks, onAssigned }: { count: nu
     setSaving(true);
     try {
       const supabase = await createTenantClient();
-      const { data, error } = await supabase.rpc("assign_payout_bank", { p_account_id: bankId });
+      const { data, error } = await supabase.rpc("assign_payout_bank", { p_account_id: bankId, p_currency: currency });
       if (error) {
         toastError("Couldn't assign the bank", accountErrorMessage(error, "Please try again."));
         return;
@@ -51,7 +51,7 @@ export function AssignPayoutBankBanner({ count, banks, onAssigned }: { count: nu
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface-subtle)] p-4">
       <p className="text-sm text-(--color-text-base) flex-1 min-w-[16rem]">
-        {count} recorded {count === 1 ? "payout has" : "payouts have"} no bank. Choose the bank they went to so your bank balance includes them.
+        {count} recorded {count === 1 ? "payout has" : "payouts have"} no bank. Choose the bank they went to so your bank balance includes them. Payouts dated before the bank&rsquo;s opening date are left as they are, since its opening balance already covers them.
       </p>
       {banks.length === 0 ? (
         <p className="text-sm text-(--color-text-faint)">Add a bank account first.</p>

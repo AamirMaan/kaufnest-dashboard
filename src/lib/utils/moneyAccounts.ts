@@ -58,9 +58,11 @@ export function readLastPaidFrom(feature: "expenses" | "purchases"): string | nu
 }
 
 export function rememberPaidFrom(feature: "expenses" | "purchases", id: string): void {
-  if (typeof window === "undefined" || !id) return;
+  if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(storageKey(feature), id);
+    // "Unassigned" clears the remembered default rather than leaving a stale one.
+    if (id) window.localStorage.setItem(storageKey(feature), id);
+    else window.localStorage.removeItem(storageKey(feature));
   } catch {
     // storage full or disabled — the default is a convenience only
   }

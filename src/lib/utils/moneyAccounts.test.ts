@@ -1,5 +1,5 @@
 import type { MoneyAccount } from "@/types";
-import { paidFromOptions, pickDefaultPaidFrom, parseBalances } from "./moneyAccounts";
+import { paidFromOptions, pickDefaultPaidFrom, parseBalances, readLastPaidFrom, rememberPaidFrom } from "./moneyAccounts";
 
 const acct = (id: string, name: string, kind: MoneyAccount["kind"], archived = false): MoneyAccount => ({
   id, name, kind, archived, platform: kind === "platform" ? "ebay" : null,
@@ -51,5 +51,32 @@ describe("parseBalances", () => {
   });
   it("returns an empty result for null", () => {
     expect(parseBalances(null).accounts).toEqual([]);
+  });
+});
+
+describe("rememberPaidFrom", () => {
+  const g = globalThis as { window?: unknown };
+  let saved: unknown;
+  beforeEach(() => {
+    saved = g.window;
+    const store = new Map<string, string>();
+    g.window = {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+    };
+  });
+  afterEach(() => {
+    if (saved === undefined) delete g.window;
+    else g.window = saved;
+  });
+
+  it("stores the id and clears it when set back to Unassigned", () => {
+    rememberPaidFrom("expenses", "acc-1");
+    expect(readLastPaidFrom("expenses")).toBe("acc-1");
+    rememberPaidFrom("expenses", "");
+    expect(readLastPaidFrom("expenses")).toBeNull();
   });
 });

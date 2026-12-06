@@ -144,11 +144,15 @@ BEGIN
               OR NEW.opening_date IS DISTINCT FROM OLD.opening_date) THEN
         RAISE EXCEPTION 'MONEY_PLATFORM_OPENING_LOCKED' USING ERRCODE = 'check_violation';
       END IF;
+      -- eBay/Amazon accounts back the platform balances and eBay charge defaults; never archived
+      IF OLD.kind = 'platform' AND NEW.archived AND NOT OLD.archived THEN
+        RAISE EXCEPTION 'MONEY_PLATFORM_ARCHIVE_LOCKED' USING ERRCODE = 'check_violation';
+      END IF;
       RETURN NEW;
     END
     $f$$q$, s);
   EXECUTE format('DROP TRIGGER IF EXISTS money_accounts_lock_kind ON %1$I.money_accounts', s);
-  EXECUTE format('CREATE TRIGGER money_accounts_lock_kind BEFORE UPDATE OF kind, platform, opening_balance, opening_date ON %1$I.money_accounts FOR EACH ROW EXECUTE FUNCTION %1$I.money_accounts_lock_kind()', s);
+  EXECUTE format('CREATE TRIGGER money_accounts_lock_kind BEFORE UPDATE OF kind, platform, opening_balance, opening_date, archived ON %1$I.money_accounts FOR EACH ROW EXECUTE FUNCTION %1$I.money_accounts_lock_kind()', s);
 
   -- eBay Finances charges (058, external_ref 'ebay:<id>') are paid from the eBay balance.
   EXECUTE format($q$
@@ -167,21 +171,41 @@ BEGIN
   -- Paid-from validation: the UI hides archived/platform accounts, but the DB must refuse them too.
   -- Only checked when the value changes, so old rows pointing at a later-archived account still save.
   -- Named expenses_validate_paid_from so it fires after expenses_default_paid_from (alphabetical).
+  -- Setting or clearing Paid from needs Accounts edit (>= 2). Skipped for server-side writes
+  -- (auth.uid() IS NULL) and for the eBay-balance default on an eBay charge, so a user-run
+  -- eBay import still works without Accounts access. external_ref is read via to_jsonb
+  -- because purchases has no such column.
   EXECUTE format($q$
     CREATE OR REPLACE FUNCTION %1$I.validate_paid_from_account()
     RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = %1$I AS $f$
-    DECLARE acct money_accounts;
+    DECLARE
+      acct money_accounts;
+      v_found boolean := false;
+      v_ebay_default boolean := false;
     BEGIN
-      IF NEW.paid_from_account_id IS NOT NULL
-         AND (TG_OP = 'INSERT' OR NEW.paid_from_account_id IS DISTINCT FROM OLD.paid_from_account_id) THEN
+      IF TG_OP = 'INSERT' AND NEW.paid_from_account_id IS NULL THEN
+        RETURN NEW;
+      END IF;
+      IF TG_OP = 'UPDATE' AND NEW.paid_from_account_id IS NOT DISTINCT FROM OLD.paid_from_account_id THEN
+        RETURN NEW;
+      END IF;
+      IF NEW.paid_from_account_id IS NOT NULL THEN
         SELECT * INTO acct FROM money_accounts WHERE id = NEW.paid_from_account_id;
-        IF FOUND THEN
-          IF acct.archived THEN
-            RAISE EXCEPTION 'MONEY_ACCOUNT_ARCHIVED' USING ERRCODE = 'check_violation';
-          END IF;
-          IF TG_TABLE_NAME = 'purchases' AND acct.kind = 'platform' THEN
-            RAISE EXCEPTION 'MONEY_PURCHASE_FROM_PLATFORM' USING ERRCODE = 'check_violation';
-          END IF;
+        v_found := FOUND;
+        v_ebay_default := v_found
+          AND TG_TABLE_NAME = 'expenses'
+          AND acct.kind = 'platform' AND acct.platform = 'ebay'
+          AND left(coalesce(to_jsonb(NEW) ->> 'external_ref', ''), 5) = 'ebay:';
+      END IF;
+      IF auth.uid() IS NOT NULL AND NOT v_ebay_default AND current_user_access('accounts') < 2 THEN
+        RAISE EXCEPTION 'MONEY_ACCOUNTS_ACCESS' USING ERRCODE = 'insufficient_privilege';
+      END IF;
+      IF v_found THEN
+        IF acct.archived THEN
+          RAISE EXCEPTION 'MONEY_ACCOUNT_ARCHIVED' USING ERRCODE = 'check_violation';
+        END IF;
+        IF TG_TABLE_NAME = 'purchases' AND acct.kind = 'platform' THEN
+          RAISE EXCEPTION 'MONEY_PURCHASE_FROM_PLATFORM' USING ERRCODE = 'check_violation';
         END IF;
       END IF;
       RETURN NEW;
@@ -401,19 +425,22 @@ BEGIN
                    sum(x.amount_out) FILTER (WHERE x.source = 'movement') AS ct,
                    sum(x.amount_in) FILTER (WHERE x.source = 'movement') AS wd
             FROM money_account_entries(a.id, p_currency) x
-            WHERE x.entry_date <= current_date  -- balance as of today, like the Home card; ledger still shows future rows
+            WHERE x.entry_date <= current_date  -- balance as of today, like the Home card and the ledger (which also stops at current_date unless an end date is chosen)
           ) t ON true), '[]'::jsonb),
         'unassigned_expenses', (SELECT count(*) FROM expenses WHERE paid_from_account_id IS NULL),
         'unassigned_purchases', (SELECT count(*) FROM purchases WHERE paid_from_account_id IS NULL),
-        'unassigned_payouts', (SELECT count(*) FROM platform_payouts WHERE to_account_id IS NULL)
+        'unassigned_payouts', (SELECT count(*) FROM platform_payouts WHERE to_account_id IS NULL AND currency = p_currency)
       );
     END
     $f$$q$, s);
 
+  -- Only company-currency payouts dated on/after the bank's opening date: earlier ones are
+  -- already inside its opening balance, and other currencies don't belong in its ledger.
+  EXECUTE format('DROP FUNCTION IF EXISTS %1$I.assign_payout_bank(uuid)', s);
   EXECUTE format($q$
-    CREATE OR REPLACE FUNCTION %1$I.assign_payout_bank(p_account_id uuid)
+    CREATE OR REPLACE FUNCTION %1$I.assign_payout_bank(p_account_id uuid, p_currency text)
     RETURNS int LANGUAGE plpgsql SECURITY DEFINER SET search_path = %1$I AS $f$
-    DECLARE n int;
+    DECLARE n int; v_opening date;
     BEGIN
       IF current_user_access('accounts') < 2 OR current_user_access('payouts') < 2 THEN
         RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = 'insufficient_privilege';
@@ -421,7 +448,11 @@ BEGIN
       IF (SELECT kind FROM money_accounts WHERE id = p_account_id AND NOT archived) IS DISTINCT FROM 'bank' THEN
         RAISE EXCEPTION 'MONEY_PAYOUT_NOT_BANK' USING ERRCODE = 'check_violation';
       END IF;
-      UPDATE platform_payouts SET to_account_id = p_account_id WHERE to_account_id IS NULL;
+      SELECT opening_date INTO v_opening FROM money_accounts WHERE id = p_account_id;
+      UPDATE platform_payouts SET to_account_id = p_account_id
+       WHERE to_account_id IS NULL
+         AND currency = p_currency
+         AND (v_opening IS NULL OR date >= v_opening);
       GET DIAGNOSTICS n = ROW_COUNT;
       RETURN n;
     END
@@ -431,8 +462,8 @@ BEGIN
   EXECUTE format('GRANT EXECUTE ON FUNCTION %1$I.get_account_ledger(uuid, text, date, date, int, int) TO authenticated, service_role', s);
   EXECUTE format('REVOKE ALL ON FUNCTION %1$I.get_account_balances(text) FROM PUBLIC, anon', s);
   EXECUTE format('GRANT EXECUTE ON FUNCTION %1$I.get_account_balances(text) TO authenticated, service_role', s);
-  EXECUTE format('REVOKE ALL ON FUNCTION %1$I.assign_payout_bank(uuid) FROM PUBLIC, anon', s);
-  EXECUTE format('GRANT EXECUTE ON FUNCTION %1$I.assign_payout_bank(uuid) TO authenticated, service_role', s);
+  EXECUTE format('REVOKE ALL ON FUNCTION %1$I.assign_payout_bank(uuid, text) FROM PUBLIC, anon', s);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION %1$I.assign_payout_bank(uuid, text) TO authenticated, service_role', s);
 
   -- ── 6. Re-apply section permissions (policies for the new tables, and
   --       re-wraps the two overview RPCs replaced in step 4) ──

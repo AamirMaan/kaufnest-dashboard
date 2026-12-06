@@ -3,7 +3,7 @@
 Money accounts: banks, credit cards, eBay/Amazon platform accounts and partners, with
 computed balances, movements between accounts, and a per-account ledger.
 Gated by section `accounts` (view ≥ 1, record/add ≥ 2). Migration 060 owns the schema,
-balance functions and `assign_payout_bank(p_account_id) → int`.
+balance functions and `assign_payout_bank(p_account_id, p_currency) → int`.
 
 ## File map
 

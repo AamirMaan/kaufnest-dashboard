@@ -98,6 +98,19 @@ function AccountProfile({ id }: { id: string }) {
         return;
       }
       dispatch(accountSaved(data));
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const log = await writeAuditLog(supabase, {
+            userId: user.id, userEmail: user.email ?? "", action: "update",
+            entityType: "money_account", entityId: account.id,
+            metadata: { before: { archived: account.archived }, after: { archived: !account.archived } },
+          });
+          if (log) dispatch(addAuditLog(log));
+        }
+      } catch {
+        // audit trail is secondary
+      }
       success(account.archived ? "Account unarchived" : "Account archived", account.name);
     } catch {
       toastError("Couldn't update the account", "Please check your connection and try again.");

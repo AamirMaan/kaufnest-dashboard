@@ -159,7 +159,7 @@ export function EditExpenseModal({ expense, onClose, onSuccess }: Props) {
       .single<Expense>();
 
     if (dbError) {
-      setError(dbError.message.includes("MONEY_") ? accountErrorMessage(dbError, dbError.message) : dbError.message);
+      setError(accountErrorMessage(dbError, "Could not save the expense."));
       setSaving(false);
       return;
     }

@@ -88,7 +88,7 @@ export function AddPurchaseModal({ open, onClose, onSuccess }: Props) {
   const { accounts, loaded: accountsLoaded } = useMoneyAccounts();
   const [paidFromDefaulted, setPaidFromDefaulted] = useState(false);
   if (!open && paidFromDefaulted) setPaidFromDefaulted(false);
-  if (open && accountsLoaded && !paidFromDefaulted) {
+  if (open && accountsLoaded && can("accounts", 2) && !paidFromDefaulted) {
     setPaidFromDefaulted(true);
     const def = pickDefaultPaidFrom(readLastPaidFrom("purchases"), accounts, { excludePlatform: true });
     if (def) setForm((f) => (f.paid_from_account_id ? f : { ...f, paid_from_account_id: def }));
@@ -188,7 +188,7 @@ export function AddPurchaseModal({ open, onClose, onSuccess }: Props) {
       }
 
       dispatch(addPurchase(data));
-      rememberPaidFrom("purchases", form.paid_from_account_id);
+      if (can("accounts", 2)) rememberPaidFrom("purchases", form.paid_from_account_id);
 
       // Re-fetch only the affected product to reflect the stock-sync trigger result.
       if (data.product_id) {

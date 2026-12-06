@@ -6,6 +6,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Select, Textarea, Checkbox, Row } from "@/components/ui/FormFields";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAccess } from "@/store/useAccess";
 import { addExpense } from "../_store/expensesSlice";
 import { addAuditLog } from "@/store/slices/auditLogsSlice";
 import { createTenantClient } from "@/lib/supabase/client";
@@ -66,6 +67,8 @@ function makeDefaults(defaultVatRate: number): FormState {
 
 export function AddExpenseModal({ open, onClose, onSuccess }: Props) {
   const dispatch = useAppDispatch();
+  const { can } = useAccess();
+  const canEditPaidFrom = can("accounts", 2);
   const defaultVatRate = useAppSelector((s) => s.companyProfile.profile?.vat_rate ?? 19);
   const [form, setForm] = useState<FormState>(() => makeDefaults(defaultVatRate));
   const [saving, setSaving] = useState(false);
@@ -111,7 +114,7 @@ export function AddExpenseModal({ open, onClose, onSuccess }: Props) {
   const { accounts, loaded: accountsLoaded } = useMoneyAccounts();
   const [paidFromDefaulted, setPaidFromDefaulted] = useState(false);
   if (!open && paidFromDefaulted) setPaidFromDefaulted(false);
-  if (open && accountsLoaded && !paidFromDefaulted) {
+  if (open && accountsLoaded && canEditPaidFrom && !paidFromDefaulted) {
     setPaidFromDefaulted(true);
     const def = pickDefaultPaidFrom(readLastPaidFrom("expenses"), accounts, {});
     if (def) setForm((f) => (f.paid_from_account_id ? f : { ...f, paid_from_account_id: def }));
@@ -178,13 +181,13 @@ export function AddExpenseModal({ open, onClose, onSuccess }: Props) {
       .single<Expense>();
 
     if (dbError) {
-      setError(dbError.message.includes("MONEY_") ? accountErrorMessage(dbError, dbError.message) : dbError.message);
+      setError(accountErrorMessage(dbError, "Could not save the expense."));
       setSaving(false);
       return;
     }
 
     dispatch(addExpense(data));
-    rememberPaidFrom("expenses", form.paid_from_account_id);
+    if (canEditPaidFrom) rememberPaidFrom("expenses", form.paid_from_account_id);
 
     const log = await writeAuditLog(supabase, {
       userId: user!.id,
