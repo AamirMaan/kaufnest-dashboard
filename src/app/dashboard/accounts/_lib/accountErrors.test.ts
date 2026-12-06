@@ -5,6 +5,7 @@ describe("accountErrorMessage", () => {
     expect(accountErrorMessage({ message: "MONEY_DIRECTION_INVALID" }, "x")).toMatch(/isn't allowed/);
     expect(accountErrorMessage({ message: "MONEY_ACCOUNT_ARCHIVED" }, "x")).toMatch(/archived/);
     expect(accountErrorMessage({ message: "MONEY_PAYOUT_NOT_BANK" }, "x")).toMatch(/bank account/);
+    expect(accountErrorMessage({ message: "MONEY_PAYOUT_BEFORE_OPENING" }, "x")).toMatch(/opening date/);
     expect(accountErrorMessage({ message: "MONEY_ACCOUNT_KIND_LOCKED" }, "x")).toMatch(/type can't be changed/);
     expect(accountErrorMessage({ message: "MONEY_PURCHASE_FROM_PLATFORM" }, "x")).toMatch(/Purchases can't be paid/);
     expect(accountErrorMessage({ message: "MONEY_PLATFORM_OPENING_LOCKED" }, "x")).toMatch(/opening balance can't be changed/);

@@ -123,6 +123,19 @@ BEGIN
          AND (SELECT archived FROM money_accounts WHERE id = NEW.to_account_id) THEN
         RAISE EXCEPTION 'MONEY_ACCOUNT_ARCHIVED' USING ERRCODE = 'check_violation';
       END IF;
+      -- A payout dated before the bank's opening date would leave the platform
+      -- balance and never reach the bank's (entries before opening_date are ignored).
+      IF NEW.to_account_id IS NOT NULL
+         AND NEW.date < (SELECT opening_date FROM money_accounts WHERE id = NEW.to_account_id) THEN
+        RAISE EXCEPTION 'MONEY_PAYOUT_BEFORE_OPENING' USING ERRCODE = 'check_violation';
+      END IF;
+      -- Choosing a bank changes its balance: same Accounts-edit bar as Paid from.
+      -- Server-side callers (no auth.uid) are exempt.
+      IF NEW.to_account_id IS NOT NULL AND auth.uid() IS NOT NULL
+         AND (TG_OP = 'INSERT' OR NEW.to_account_id IS DISTINCT FROM OLD.to_account_id)
+         AND current_user_access('accounts') < 2 THEN
+        RAISE EXCEPTION 'MONEY_ACCOUNTS_ACCESS' USING ERRCODE = 'insufficient_privilege';
+      END IF;
       RETURN NEW;
     END
     $f$$q$, s);

@@ -29,3 +29,12 @@
 - Only `movement` ledger rows are deletable (needs `accounts` level 3); payout/expense/purchase rows are managed on their own pages.
 - Context action per kind: bank -> card_payment from, credit_card -> card_payment to, partner -> withdrawal/contribution, platform -> `RecordTransferModal`.
 - Paid-from is validated in the DB (060 `validate_paid_from_account`, triggers `expenses_validate_paid_from`/`purchases_validate_paid_from`, checked only when the value changes): archived account -> `MONEY_ACCOUNT_ARCHIVED`; purchase from a platform account -> `MONEY_PURCHASE_FROM_PLATFORM`. Expense/Purchase modals map `MONEY_*` errors via `accountErrorMessage`. The expenses trigger name must sort after `expenses_default_paid_from`. Setting or clearing Paid from needs Accounts ≥ 2 (`MONEY_ACCOUNTS_ACCESS`, insufficient_privilege), skipped when `auth.uid()` is NULL (service role, e.g. eBay `chargeSync`) and for the eBay-balance default on an `ebay:` charge, so a user-run eBay import works without Accounts edit. `external_ref` is read via `to_jsonb(NEW)` because `purchases` has no such column. UI: `PaidFromField` is disabled with Accounts: View; the Add modals only apply/remember the default with `can("accounts", 2)`. `rememberPaidFrom(feature, "")` removes the key. Expense modals show "Could not save the expense." for non-`MONEY_*` errors.
+
+- **Payout "Into bank" rules (060 `platform_payouts_validate_bank`).** Choosing a
+  bank on a payout needs Accounts ≥ 2 (`MONEY_ACCOUNTS_ACCESS`, server callers
+  with no `auth.uid()` exempt) and the payout date must be on/after the bank's
+  `opening_date` (`MONEY_PAYOUT_BEFORE_OPENING`) — otherwise the money would
+  leave the platform balance without reaching the bank's. `RecordTransferModal`
+  mirrors both: the select shows only with `can("accounts", 2)` and lists only
+  banks whose opening date allows the chosen date. `unassigned_payouts` counts
+  only payouts some active bank could take, so the Assign banner clears.

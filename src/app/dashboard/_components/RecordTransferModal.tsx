@@ -11,6 +11,7 @@ import { writeAuditLog } from "@/lib/utils/audit";
 import { formatCurrency } from "@/lib/utils/currency";
 import { useToast } from "@/components/ui/Toast";
 import { useMoneyAccounts } from "@/components/accounts/useMoneyAccounts";
+import { useAccess } from "@/store/useAccess";
 import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import type { Currency, PlatformPayout } from "@/types";
 import { isTransferFormValid, localDateISO, transferInsertPayload, type PayoutPlatform, type TransferForm } from "../_lib/recordTransfer";
@@ -43,10 +44,20 @@ export function RecordTransferModal({ platform, currency, pendingBalance, onClos
   });
   const [saving, setSaving] = useState(false);
   const [bankTouched, setBankTouched] = useState(false);
-  const { accounts, canSee: canSeeAccounts } = useMoneyAccounts();
-  const banks = accounts.filter((a) => a.kind === "bank" && !a.archived);
+  const { accounts } = useMoneyAccounts();
+  const { can } = useAccess();
+  // Choosing a bank changes its balance, so it needs Accounts: Edit (the DB trigger enforces the same).
+  const canChooseBank = can("accounts", 2);
+  // A bank only takes payouts dated on/after its opening date (060 trigger: MONEY_PAYOUT_BEFORE_OPENING).
+  const banks = accounts.filter(
+    (a) => a.kind === "bank" && !a.archived && (!a.opening_date || !form.date || form.date >= a.opening_date),
+  );
+  // Drop a chosen bank the new date no longer allows (adjusted during render, not in an effect).
+  if (form.toAccountId !== "" && !banks.some((b) => b.id === form.toAccountId)) {
+    setForm((f) => ({ ...f, toAccountId: "" }));
+  }
   // Preselect the only bank during render (no effect); bankTouched stops it re-filling after the user clears it.
-  if (canSeeAccounts && form.toAccountId === "" && banks.length === 1 && !bankTouched) {
+  if (canChooseBank && form.toAccountId === "" && banks.length === 1 && !bankTouched) {
     setForm((f) => ({ ...f, toAccountId: banks[0].id }));
   }
 
@@ -156,7 +167,7 @@ export function RecordTransferModal({ platform, currency, pendingBalance, onClos
           </Field>
         </Row>
 
-        {canSeeAccounts && banks.length > 0 && (
+        {canChooseBank && banks.length > 0 && (
           <Field label="Into bank">
             <Select value={form.toAccountId} onChange={(e) => { setBankTouched(true); set("toAccountId", e.target.value); }} aria-label="Into bank">
               <option value="">Not specified</option>
