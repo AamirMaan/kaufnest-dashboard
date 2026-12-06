@@ -11,13 +11,15 @@
 - Balance RPCs are SECURITY DEFINER and guarded by the `accounts` section; a user without access gets an error, not zeros.
 - The ledger masks rows from sections the viewer can't see (generic label, no counterparty/notes) — amounts and balances are unaffected. Don't link a masked row to its source page.
 - Partner split uses `contributed`/`withdrawn` (movements only) and `paid_from`; never derive "money paid in" from `money_out − paid_from` — a credit note paid personally would land in `money_in`.
-- Ledger `closing` with no period end is as of today (same as the header balance); future-dated rows still list.
+- Ledger period end is `coalesce(p_to, current_date)` for closing, rows, totals and running balance alike; future-dated entries appear only when the user picks a future end date.
 - `moneyAccounts.error` is the accounts fetch only (it gates `useMoneyAccounts`' auto-fetch); balance failures go to `balancesError`. The page banner shows `error ?? balancesError`. `fetchMoneyAccounts` is skipped while one is in flight (`condition`).
 - Credit card balance = amount owed; partner balance = net contributed (not money held).
 - Entries dated before an account's `opening_date` are ignored (platform: empty date counts all history).
 - Payouts are not movements: they carry a bank id and are assigned in bulk via `assign_payout_bank`.
 - Movements have no UPDATE; correct a mistake by deleting and re-recording.
-- `assign_payout_bank` needs migration 060 applied live, and accounts ≥ 2 + payouts ≥ 2 (the banner is hidden otherwise); it writes one best-effort `payout` audit row (`entityId` = bank id, `metadata.count`).
+- `assign_payout_bank` needs migration 060 applied live, and accounts ≥ 2 + payouts ≥ 2 (the banner is hidden otherwise); it writes one best-effort `money_account` audit row (`entityId` = bank id, `metadata { action: "assign_payout_bank", count }`).
+- Payouts to an archived bank raise `MONEY_ACCOUNT_ARCHIVED` (as well as `MONEY_PAYOUT_NOT_BANK`).
+- Platform accounts' opening balance/date are locked: the edit modal shows only Name and sends `{ name }` (`accountUpdatePayloadFor`); the `money_accounts_lock_kind` trigger raises `MONEY_PLATFORM_OPENING_LOCKED` otherwise.
 
 ## Account profile page (`[id]/page.tsx`)
 

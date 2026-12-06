@@ -5,6 +5,7 @@ const CODES: [string, string][] = [
   ["MONEY_ACCOUNT_ARCHIVED", "One of these accounts is archived. Unarchive it first."],
   ["MONEY_PAYOUT_NOT_BANK", "Payouts can only go to a bank account."],
   ["MONEY_ACCOUNT_KIND_LOCKED", "An account's type can't be changed after it's created."],
+  ["MONEY_PLATFORM_OPENING_LOCKED", "eBay and Amazon balances come from your sales and payouts, so their opening balance can't be changed."],
 ];
 
 /** Our own trigger codes (060) become copy; anything else becomes `fallback` — never the raw Postgres text. */

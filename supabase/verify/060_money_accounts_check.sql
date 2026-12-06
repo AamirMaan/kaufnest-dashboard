@@ -100,18 +100,32 @@ DO $$ DECLARE a jsonb; BEGIN
     RAISE EXCEPTION 'partner paid_from: expected 40, got %', a ->> 'paid_from'; END IF;
 END $$;
 
--- Ledger: with no p_to, closing is as of today (matches the header balance, so the
--- future-dated 33 is excluded); the row list still shows it: 7 bank entries.
+-- Ledger: with no p_to the period ends today (closing, rows, totals and running balance
+-- agree), so the future-dated 33 is excluded: 6 bank entries.
 DO $$ DECLARE l jsonb := get_account_ledger((SELECT bank FROM v), 'EUR', NULL, NULL, 0, 50); BEGIN
   IF (l ->> 'closing')::numeric IS DISTINCT FROM 1370 THEN
     RAISE EXCEPTION 'ledger closing: expected 1370, got %', l ->> 'closing'; END IF;
-  IF (l ->> 'total')::int IS DISTINCT FROM 7 THEN
-    RAISE EXCEPTION 'ledger entry count: expected 7, got %', l ->> 'total'; END IF;
+  IF (l ->> 'total')::int IS DISTINCT FROM 6 THEN
+    RAISE EXCEPTION 'ledger entry count: expected 6, got %', l ->> 'total'; END IF;
 END $$;
 -- An explicit future p_to does count the future-dated row: 1370 - 33 = 1337.
 DO $$ DECLARE l jsonb := get_account_ledger((SELECT bank FROM v), 'EUR', NULL, current_date + 10, 0, 50); BEGIN
   IF (l ->> 'closing')::numeric IS DISTINCT FROM 1337 THEN
     RAISE EXCEPTION 'ledger closing to future p_to: expected 1337, got %', l ->> 'closing'; END IF;
+  IF (l ->> 'total')::int IS DISTINCT FROM 7 THEN
+    RAISE EXCEPTION 'ledger entry count to future p_to: expected 7, got %', l ->> 'total'; END IF;
+END $$;
+-- Payouts to an archived bank are rejected.
+DO $$ BEGIN
+  UPDATE money_accounts SET archived = true WHERE id = (SELECT bank2 FROM v);
+  BEGIN
+    INSERT INTO platform_payouts (platform, amount, currency, date, to_account_id, created_by)
+    VALUES ('ebay', 1, 'EUR', current_date, (SELECT bank2 FROM v), (SELECT usr FROM v));
+    RAISE EXCEPTION 'payout to archived bank was accepted';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM <> 'MONEY_ACCOUNT_ARCHIVED' THEN RAISE; END IF;
+  END;
+  UPDATE money_accounts SET archived = false WHERE id = (SELECT bank2 FROM v);
 END $$;
 DO $$ DECLARE l jsonb := get_account_ledger((SELECT bank FROM v), 'EUR', current_date - 5, NULL, 0, 50); BEGIN
   IF (l ->> 'opening')::numeric IS DISTINCT FROM 1000 THEN

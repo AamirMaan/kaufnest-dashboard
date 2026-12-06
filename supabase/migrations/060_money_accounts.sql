@@ -119,6 +119,10 @@ BEGIN
          AND (SELECT kind FROM money_accounts WHERE id = NEW.to_account_id) IS DISTINCT FROM 'bank' THEN
         RAISE EXCEPTION 'MONEY_PAYOUT_NOT_BANK' USING ERRCODE = 'check_violation';
       END IF;
+      IF NEW.to_account_id IS NOT NULL
+         AND (SELECT archived FROM money_accounts WHERE id = NEW.to_account_id) THEN
+        RAISE EXCEPTION 'MONEY_ACCOUNT_ARCHIVED' USING ERRCODE = 'check_violation';
+      END IF;
       RETURN NEW;
     END
     $f$$q$, s);
@@ -134,11 +138,17 @@ BEGIN
       IF NEW.kind IS DISTINCT FROM OLD.kind OR NEW.platform IS DISTINCT FROM OLD.platform THEN
         RAISE EXCEPTION 'MONEY_ACCOUNT_KIND_LOCKED' USING ERRCODE = 'check_violation';
       END IF;
+      -- platform balances derive from sales/payouts; the Home card ignores any opening value
+      IF OLD.kind = 'platform'
+         AND (NEW.opening_balance IS DISTINCT FROM OLD.opening_balance
+              OR NEW.opening_date IS DISTINCT FROM OLD.opening_date) THEN
+        RAISE EXCEPTION 'MONEY_PLATFORM_OPENING_LOCKED' USING ERRCODE = 'check_violation';
+      END IF;
       RETURN NEW;
     END
     $f$$q$, s);
   EXECUTE format('DROP TRIGGER IF EXISTS money_accounts_lock_kind ON %1$I.money_accounts', s);
-  EXECUTE format('CREATE TRIGGER money_accounts_lock_kind BEFORE UPDATE OF kind, platform ON %1$I.money_accounts FOR EACH ROW EXECUTE FUNCTION %1$I.money_accounts_lock_kind()', s);
+  EXECUTE format('CREATE TRIGGER money_accounts_lock_kind BEFORE UPDATE OF kind, platform, opening_balance, opening_date ON %1$I.money_accounts FOR EACH ROW EXECUTE FUNCTION %1$I.money_accounts_lock_kind()', s);
 
   -- eBay Finances charges (058, external_ref 'ebay:<id>') are paid from the eBay balance.
   EXECUTE format($q$
@@ -304,7 +314,7 @@ BEGIN
       ),
       period AS (
         SELECT * FROM run
-        WHERE (p_from IS NULL OR entry_date >= p_from) AND (p_to IS NULL OR entry_date <= p_to)
+        WHERE (p_from IS NULL OR entry_date >= p_from) AND entry_date <= coalesce(p_to, current_date)
       ),
       pg AS (
         SELECT period.*,

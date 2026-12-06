@@ -1,5 +1,5 @@
 import type { MoneyAccount } from "@/types";
-import { accountInsertPayload, accountUpdatePayload, emptyAccountForm, formFromAccount, isAccountFormValid } from "./accountForm";
+import { accountInsertPayload, accountUpdatePayload, accountUpdatePayloadFor, emptyAccountForm, formFromAccount, isAccountFormValid } from "./accountForm";
 
 describe("accountForm", () => {
   it("empty form is invalid until named", () => {
@@ -32,5 +32,15 @@ describe("accountForm", () => {
     };
     expect(formFromAccount(acc)).toEqual({ name: "eBay", kind: "platform", openingBalance: "0", openingDate: "" });
     expect(accountUpdatePayload(formFromAccount(acc)).opening_date).toBeNull();
+  });
+});
+
+describe("accountUpdatePayloadFor", () => {
+  const f = { name: " eBay ", kind: "platform" as const, openingBalance: "5", openingDate: "2026-01-01" };
+  it("sends only the name for platform accounts", () => {
+    expect(accountUpdatePayloadFor("platform", f)).toEqual({ name: "eBay" });
+  });
+  it("sends the full payload for other kinds", () => {
+    expect(accountUpdatePayloadFor("bank", { ...f, kind: "bank" })).toEqual({ name: "eBay", opening_balance: 5, opening_date: "2026-01-01" });
   });
 });

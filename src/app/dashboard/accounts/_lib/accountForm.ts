@@ -28,6 +28,11 @@ export function accountUpdatePayload(f: AccountForm) {
   return { name: f.name.trim(), opening_balance: Number(f.openingBalance), opening_date: f.openingDate || null };
 }
 
+/** Platform balances come from sales/payouts, so only the name is editable (060 also locks the opening fields). */
+export function accountUpdatePayloadFor(kind: MoneyAccountKind, f: AccountForm) {
+  return kind === "platform" ? { name: f.name.trim() } : accountUpdatePayload(f);
+}
+
 export function accountInsertPayload(f: AccountForm, userId: string) {
   return { ...accountUpdatePayload(f), kind: f.kind, created_by: userId };
 }

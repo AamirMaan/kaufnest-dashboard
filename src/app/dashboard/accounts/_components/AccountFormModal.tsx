@@ -13,7 +13,7 @@ import { KIND_LABELS } from "@/lib/utils/moneyAccounts";
 import { localDateISO } from "@/app/dashboard/_lib/recordTransfer";
 import type { MoneyAccount } from "@/types";
 import {
-  ACCOUNT_KINDS_CREATABLE, accountInsertPayload, accountUpdatePayload, emptyAccountForm, formFromAccount,
+  ACCOUNT_KINDS_CREATABLE, accountInsertPayload, accountUpdatePayloadFor, emptyAccountForm, formFromAccount,
   isAccountFormValid, type AccountForm,
 } from "../_lib/accountForm";
 
@@ -44,7 +44,7 @@ export function AccountFormModal({ account, onClose, onSaved }: Props) {
         return;
       }
       const query = account
-        ? supabase.from("money_accounts").update(accountUpdatePayload(form)).eq("id", account.id)
+        ? supabase.from("money_accounts").update(accountUpdatePayloadFor(account.kind, form)).eq("id", account.id)
         : supabase.from("money_accounts").insert(accountInsertPayload(form, user.id));
       const { data, error } = await query.select().single<MoneyAccount>();
       if (error || !data) {
@@ -96,6 +96,8 @@ export function AccountFormModal({ account, onClose, onSaved }: Props) {
             </Select>
           </Field>
         </Row>
+        {!(account && isPlatform) && (
+          <>
         <Row>
           <Field label={form.kind === "credit_card" ? "Amount owed on opening date" : form.kind === "partner" ? "Already contributed (net)" : "Opening balance"} required>
             <Input type="number" step="0.01" value={form.openingBalance} onChange={(e) => set("openingBalance", e.target.value)} required />
@@ -109,6 +111,8 @@ export function AccountFormModal({ account, onClose, onSaved }: Props) {
             ? "Leave the date empty to count all history, like the Home balance card."
             : "Entries dated before the opening date are not counted in this account's balance."}
         </p>
+          </>
+        )}
       </form>
     </Modal>
   );

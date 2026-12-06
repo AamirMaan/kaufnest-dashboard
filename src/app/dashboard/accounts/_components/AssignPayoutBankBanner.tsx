@@ -32,7 +32,7 @@ export function AssignPayoutBankBanner({ count, banks, onAssigned }: { count: nu
         if (user) {
           const log = await writeAuditLog(supabase, {
             userId: user.id, userEmail: user.email ?? "", action: "update",
-            entityType: "payout", entityId: bankId, metadata: { bulk_assign_to_account: bankId, count: data },
+            entityType: "money_account", entityId: bankId, metadata: { action: "assign_payout_bank", count: data },
           });
           if (log) dispatch(addAuditLog(log));
         }
