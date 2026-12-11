@@ -46,7 +46,33 @@ export function pickDefaultPaidFrom(
   return selectable(accounts, { excludePlatform: opts.excludePlatform }).some((a) => a.id === lastUsed) ? lastUsed : "";
 }
 
-const storageKey = (feature: "expenses" | "purchases") => `boughtopia.paidFrom.${feature}`;
+/**
+ * Whether a sale on this platform can name the bank it was paid into (061).
+ * eBay/Amazon money reaches a bank through payouts, so it can't (the DB raises MONEY_SALE_PLATFORM_PAID).
+ */
+export function takesPaidInto(platform: string): boolean {
+  return platform !== "ebay" && platform !== "amazon";
+}
+
+/**
+ * "Paid into" banks for a direct sale: active banks whose opening date allows `date`
+ * (061 raises MONEY_SALE_BEFORE_OPENING otherwise), plus the sale's current bank.
+ */
+export function paidIntoOptions(
+  accounts: MoneyAccount[],
+  opts: { date: string; currentId?: string | null },
+): { value: string; label: string }[] {
+  return accounts
+    .filter(
+      (a) =>
+        a.kind === "bank" &&
+        (a.id === opts.currentId || (!a.archived && (!a.opening_date || !opts.date || opts.date >= a.opening_date))),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((a) => ({ value: a.id, label: a.name }));
+}
+
+const storageKey =(feature: "expenses" | "purchases") => `boughtopia.paidFrom.${feature}`;
 
 export function readLastPaidFrom(feature: "expenses" | "purchases"): string | null {
   if (typeof window === "undefined") return null;

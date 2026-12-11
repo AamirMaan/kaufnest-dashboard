@@ -23,6 +23,9 @@ import { FulfillmentLocationField } from "./FulfillmentLocationField";
 import { updateProduct } from "@/app/dashboard/inventory/_store/inventorySlice";
 import { useAdvancedInventory } from "@/app/dashboard/inventory/_store/useAdvancedInventory";
 import { inventoryErrorMessage } from "@/lib/inventory/inventoryErrors";
+import { PaidIntoField } from "@/components/accounts/PaidIntoField";
+import { takesPaidInto } from "@/lib/utils/moneyAccounts";
+import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import type { Platform, Currency, Sale, Purchase, Product } from "@/types";
 
 const PLATFORMS: Platform[] = ["amazon", "ebay", "etsy", "shopify", "other"];
@@ -39,6 +42,8 @@ interface FormState {
   marketplace: string;
   /** Marketplace account (056); "" = unassigned. Reset when platform changes. */
   connection_id: string;
+  /** Bank a direct sale was paid into (061); "" = none. Reset when platform changes. */
+  paid_into: string;
   product_name: string;
   product_id: string;
   quantity: string;
@@ -73,6 +78,7 @@ function makeDefaults(defaultVatRate: number): FormState {
     platform: "amazon",
     marketplace: "",
     connection_id: "",
+    paid_into: "",
     product_name: "",
     product_id: "",
     quantity: "1",
@@ -213,12 +219,14 @@ export function AddSaleModal({ open, onClose, onSuccess }: Props) {
           buyer_phone: buyerPhone,
           buyer_email: buyerEmail,
           ...(tracksStock ? { fulfillment_location_id: fulfillment.id || null } : {}),
+          // Only sent when chosen: it needs Accounts edit and 061 applied.
+          ...(takesPaidInto(form.platform) && form.paid_into ? { paid_into_account_id: form.paid_into } : {}),
         })
         .select()
         .single<Sale>();
 
       if (dbError) {
-        setError(inventoryErrorMessage(dbError, "Could not save the order."));
+        setError(accountErrorMessage(dbError, inventoryErrorMessage(dbError, "Could not save the order.")));
         return;
       }
 
@@ -285,7 +293,7 @@ export function AddSaleModal({ open, onClose, onSuccess }: Props) {
           action: "create",
           entityType: "sale",
           entityId: data.id,
-          metadata: { product_name: data.product_name, platform: data.platform, total_amount: data.total_amount },
+          metadata: { product_name: data.product_name, platform: data.platform, total_amount: data.total_amount, paid_into_account_id: data.paid_into_account_id ?? null },
         });
         if (log) dispatch(addAuditLog(log));
       } catch {
@@ -380,7 +388,7 @@ export function AddSaleModal({ open, onClose, onSuccess }: Props) {
             <Select
               value={form.platform}
               onChange={(e) =>
-                setForm((f) => ({ ...f, platform: e.target.value as Platform, connection_id: "" }))
+                setForm((f) => ({ ...f, platform: e.target.value as Platform, connection_id: "", paid_into: "" }))
               }
             >
               {PLATFORMS.map((p) => (
@@ -422,6 +430,13 @@ export function AddSaleModal({ open, onClose, onSuccess }: Props) {
             </Select>
           </Field>
         )}
+
+        <PaidIntoField
+          platform={form.platform}
+          date={form.date}
+          value={form.paid_into}
+          onChange={(id) => set("paid_into", id)}
+        />
 
         {tracksStock && (
           <FulfillmentLocationField

@@ -2,7 +2,7 @@
 
 Money accounts: banks, credit cards, eBay/Amazon platform accounts and partners, with
 computed balances, movements between accounts, and a per-account ledger.
-Gated by section `accounts` (view ≥ 1, record/add ≥ 2). Migration 060 owns the schema,
+Gated by section `accounts` (view ≥ 1, record/add ≥ 2). Migration 060 owns the schema (061 adds direct sales paid into a bank),
 balance functions and `assign_payout_bank(p_account_id, p_currency) → int`.
 
 ## File map
@@ -29,7 +29,8 @@ Mutations write via `createTenantClient()` (RLS) and an audit log (`money_accoun
 
 ## Shared deps
 
-`src/lib/utils/moneyAccounts.ts`, `src/components/accounts/useMoneyAccounts.ts`,
+`src/lib/utils/moneyAccounts.ts` (incl. `paidIntoOptions`/`takesPaidInto`, 061), `src/components/accounts/useMoneyAccounts.ts`,
+`src/components/accounts/PaidIntoField.tsx` (Add/Edit Order "Paid into" bank, 061),
 `src/app/dashboard/_lib/recordTransfer.ts` (`localDateISO`), `useAccess`.
 
 ## Tests
