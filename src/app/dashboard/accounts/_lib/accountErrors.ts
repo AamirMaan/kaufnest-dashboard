@@ -10,9 +10,12 @@ const CODES: [string, string][] = [
   ["MONEY_ACCOUNTS_ACCESS", "You need Accounts edit access to choose which account money comes from or goes into."],
   ["MONEY_PAYOUT_BEFORE_OPENING", "That bank's opening date is after this payout's date, so it wouldn't show in the bank's balance. Pick another bank or leave it empty."],
   ["MONEY_PURCHASE_FROM_PLATFORM", "Purchases can't be paid from an eBay or Amazon balance."],
+  ["MONEY_SALE_NOT_BANK", "A sale can only be paid into a bank account."],
+  ["MONEY_SALE_PLATFORM_PAID", "eBay and Amazon sales reach your bank through payouts, so they can't be paid into a bank directly."],
+  ["MONEY_SALE_BEFORE_OPENING", "That bank's opening date is after this sale's date, so it wouldn't show in the bank's balance. Pick another bank or leave it empty."],
 ];
 
-/** Our own trigger codes (060) become copy; anything else becomes `fallback` — never the raw Postgres text. */
+/** Our own trigger codes (060, 061) become copy; anything else becomes `fallback` — never the raw Postgres text. */
 export function accountErrorMessage(err: { message?: string } | null | undefined, fallback: string): string {
   const msg = err?.message ?? "";
   return CODES.find(([code]) => msg.includes(code))?.[1] ?? fallback;

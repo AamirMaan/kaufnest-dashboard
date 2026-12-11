@@ -158,6 +158,15 @@ each with an order **status**, with add/edit/delete and PDF invoice generation.
   for existing callers/tests but is no longer called by `[id]/page.tsx`. Used
   by `[id]/page.tsx`.
 - `_components/AddSaleModal.tsx` / `EditSaleModal.tsx` — create/edit forms. Both modals render an optional **Marketplace** field after Platform/Date (AddSaleModal) or Platform select (EditSaleModal), accepting a free-text regional storefront name (`amazon.de`, `ebay.co.uk`, …) which is normalized on save via `normalizeMarketplace` (`lib/utils/marketplace.ts`). Marketplace is included in the edit audit-log diff (EditSaleModal). An optional **Account** `Select` (056) follows Marketplace when the chosen platform has 2+ accounts (`accountOptionsFor(state.integrations.accounts, platform)`); "" = Unassigned → `connection_id: null`. Changing Platform resets it. EditSaleModal also shows it whenever the sale already has a `connection_id`, keeping a removed account selectable ("Removed account"), and diffs `connection_id` in the audit log.
+- **Paid into (061)**: both modals render the shared `PaidIntoField`
+  (`src/components/accounts/PaidIntoField.tsx`) after Account — only for
+  platforms other than eBay/Amazon (`takesPaidInto`), only with Accounts:
+  View (read-only below Edit). It lists active banks whose opening date
+  allows the sale date. Add sends `paid_into_account_id` only when chosen;
+  Edit only when it changed (both need Accounts edit, enforced by the
+  `sales_validate_paid_into` trigger). Changing Platform clears it. `MONEY_*`
+  errors go through `accountErrorMessage` before `inventoryErrorMessage`.
+  The sale then counts in that bank's balance (Accounts ledger).
 - `_components/GenerateLabelModal.tsx` (Task 6 of the shipping-label-generation
   plan, 2026-09-06) — two-step modal: `Props { sale: Sale | null; onClose;
   onSuccess(shipment: Shipment) }`, `sale` non-null means open. Step 1

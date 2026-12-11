@@ -11,6 +11,9 @@ describe("accountErrorMessage", () => {
     expect(accountErrorMessage({ message: "MONEY_PLATFORM_OPENING_LOCKED" }, "x")).toMatch(/opening balance can't be changed/);
     expect(accountErrorMessage({ message: "MONEY_PLATFORM_ARCHIVE_LOCKED" }, "x")).toMatch(/can't be archived/);
     expect(accountErrorMessage({ message: "MONEY_ACCOUNTS_ACCESS" }, "x")).toMatch(/Accounts edit access/);
+    expect(accountErrorMessage({ message: "MONEY_SALE_NOT_BANK" }, "x")).toMatch(/paid into a bank account/);
+    expect(accountErrorMessage({ message: "MONEY_SALE_PLATFORM_PAID" }, "x")).toMatch(/through payouts/);
+    expect(accountErrorMessage({ message: "MONEY_SALE_BEFORE_OPENING" }, "x")).toMatch(/this sale's date/);
   });
   it("never leaks other Postgres messages", () => {
     expect(accountErrorMessage({ message: 'relation "x" does not exist' }, "Fallback")).toBe("Fallback");

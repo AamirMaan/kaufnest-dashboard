@@ -512,6 +512,12 @@ schemas, JWT refresh, RLS helper functions, `CREATE INDEX CONCURRENTLY`).
   to `marketplace IS NULL`. Not `SECURITY DEFINER`. See
   `docs/superpowers/specs/2026-09-28-sales-marketplace-vat-base-design.md`
   and `SKILL.md`'s file map for apply-status.
+- `migrations/061_sales_paid_into.sql` — `install_sale_paid_into(schema)`
+  (run on every tenant, called from `provision_tenant_schema()` right after
+  `install_money_accounts`): `sales.paid_into_account_id` for direct sales
+  (not eBay/Amazon) paid straight into a bank, its validation trigger, and a
+  replacement `money_account_entries` that counts those sales as bank money
+  in. Not applied; see `SKILL.md`.
 
 ## Related code
 

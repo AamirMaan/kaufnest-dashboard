@@ -28,6 +28,9 @@ import { EBAY_CARRIER_CODES } from "@/lib/integrations/ebay/carriers";
 import { updateProduct } from "@/app/dashboard/inventory/_store/inventorySlice";
 import { useAdvancedInventory } from "@/app/dashboard/inventory/_store/useAdvancedInventory";
 import { inventoryErrorMessage } from "@/lib/inventory/inventoryErrors";
+import { PaidIntoField } from "@/components/accounts/PaidIntoField";
+import { takesPaidInto } from "@/lib/utils/moneyAccounts";
+import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import { isTrackedByLedger } from "@/app/dashboard/inventory/_lib/advancedInventory";
 import type { Platform, Currency, Sale, Product, Purchase } from "@/types";
 
@@ -45,6 +48,8 @@ interface FormState {
   marketplace: string;
   /** Marketplace account (056); "" = unassigned. Reset when platform changes. */
   connection_id: string;
+  /** Bank a direct sale was paid into (061); "" = none. Reset when platform changes. */
+  paid_into: string;
   product_name: string;
   product_id: string;
   quantity: string;
@@ -81,6 +86,7 @@ function saleToForm(sale: Sale, defaultVatRate: number): FormState {
     platform: sale.platform,
     marketplace: sale.marketplace ?? "",
     connection_id: sale.connection_id ?? "",
+    paid_into: sale.paid_into_account_id ?? "",
     product_name: sale.product_name,
     product_id: sale.product_id ?? "",
     quantity: String(sale.quantity),
@@ -113,7 +119,7 @@ function saleToForm(sale: Sale, defaultVatRate: number): FormState {
 }
 
 const blankForm: FormState = {
-  platform: "amazon", marketplace: "", connection_id: "", product_name: "", product_id: "", quantity: "1", unit_price: "", currency: "EUR",
+  platform: "amazon", marketplace: "", connection_id: "", paid_into: "", product_name: "", product_id: "", quantity: "1", unit_price: "", currency: "EUR",
   date: "", description: "", vat_included: false, vat_rate: "0",
   status: "pending", customStatus: "", restock: false, reason: "",
   shipping_cost: "", shipping_charged: "", advertising_fee: "", platform_fee: "",
@@ -265,6 +271,7 @@ export function EditSaleModal({ sale, onClose, onSuccess }: Props) {
       const supabase = await createTenantClient();
       const { data: { user } } = await supabase.auth.getUser();
 
+      const paidInto = takesPaidInto(form.platform) ? form.paid_into || null : null;
       const { data, error: dbError } = await supabase
         .from("sales")
         .update({
@@ -299,13 +306,15 @@ export function EditSaleModal({ sale, onClose, onSuccess }: Props) {
           buyer_phone: buyerPhone,
           buyer_email: buyerEmail,
           ...(tracksStock ? { fulfillment_location_id: fulfillment.id || null } : {}),
+          // Only sent when it changes: setting/clearing it needs Accounts edit (061 trigger).
+          ...(paidInto !== (sale.paid_into_account_id ?? null) ? { paid_into_account_id: paidInto } : {}),
         })
         .eq("id", sale.id)
         .select()
         .single<Sale>();
 
       if (dbError) {
-        setError(inventoryErrorMessage(dbError, "Could not save the order."));
+        setError(accountErrorMessage(dbError, inventoryErrorMessage(dbError, "Could not save the order.")));
         return;
       }
 
@@ -328,8 +337,8 @@ export function EditSaleModal({ sale, onClose, onSuccess }: Props) {
           entityType: "sale",
           entityId: sale.id,
           metadata: {
-            before: { platform: sale.platform, marketplace: sale.marketplace ?? null, connection_id: sale.connection_id ?? null, product_name: sale.product_name, product_id: sale.product_id, quantity: sale.quantity, unit_price: sale.unit_price, currency: sale.currency, date: sale.date, description: sale.description, vat_rate: sale.vat_rate, vat_amount: sale.vat_amount, shipping_cost: sale.shipping_cost, shipping_charged: sale.shipping_charged, advertising_fee: sale.advertising_fee, platform_fee: sale.platform_fee, status: sale.status, restock: sale.restock, tracking_number: sale.tracking_number, shipping_carrier: sale.shipping_carrier, buyer_name: sale.buyer_name, shipping_address_line1: sale.shipping_address_line1, shipping_address_line2: sale.shipping_address_line2, shipping_city: sale.shipping_city, shipping_state: sale.shipping_state, shipping_postal_code: sale.shipping_postal_code, shipping_country: sale.shipping_country, buyer_phone: sale.buyer_phone, buyer_email: sale.buyer_email, fulfillment_location_id: sale.fulfillment_location_id ?? null },
-            after:  { platform: data.platform, marketplace: data.marketplace ?? null, connection_id: data.connection_id ?? null, product_name: data.product_name, product_id: data.product_id, quantity: data.quantity, unit_price: data.unit_price, currency: data.currency, date: data.date, description: data.description, vat_rate: data.vat_rate, vat_amount: data.vat_amount, shipping_cost: data.shipping_cost, shipping_charged: data.shipping_charged, advertising_fee: data.advertising_fee, platform_fee: data.platform_fee, status: data.status, restock: data.restock, tracking_number: data.tracking_number, shipping_carrier: data.shipping_carrier, buyer_name: data.buyer_name, shipping_address_line1: data.shipping_address_line1, shipping_address_line2: data.shipping_address_line2, shipping_city: data.shipping_city, shipping_state: data.shipping_state, shipping_postal_code: data.shipping_postal_code, shipping_country: data.shipping_country, buyer_phone: data.buyer_phone, buyer_email: data.buyer_email, fulfillment_location_id: data.fulfillment_location_id ?? null },
+            before: { platform: sale.platform, marketplace: sale.marketplace ?? null, connection_id: sale.connection_id ?? null, paid_into_account_id: sale.paid_into_account_id ?? null, product_name: sale.product_name, product_id: sale.product_id, quantity: sale.quantity, unit_price: sale.unit_price, currency: sale.currency, date: sale.date, description: sale.description, vat_rate: sale.vat_rate, vat_amount: sale.vat_amount, shipping_cost: sale.shipping_cost, shipping_charged: sale.shipping_charged, advertising_fee: sale.advertising_fee, platform_fee: sale.platform_fee, status: sale.status, restock: sale.restock, tracking_number: sale.tracking_number, shipping_carrier: sale.shipping_carrier, buyer_name: sale.buyer_name, shipping_address_line1: sale.shipping_address_line1, shipping_address_line2: sale.shipping_address_line2, shipping_city: sale.shipping_city, shipping_state: sale.shipping_state, shipping_postal_code: sale.shipping_postal_code, shipping_country: sale.shipping_country, buyer_phone: sale.buyer_phone, buyer_email: sale.buyer_email, fulfillment_location_id: sale.fulfillment_location_id ?? null },
+            after:  { platform: data.platform, marketplace: data.marketplace ?? null, connection_id: data.connection_id ?? null, paid_into_account_id: data.paid_into_account_id ?? null, product_name: data.product_name, product_id: data.product_id, quantity: data.quantity, unit_price: data.unit_price, currency: data.currency, date: data.date, description: data.description, vat_rate: data.vat_rate, vat_amount: data.vat_amount, shipping_cost: data.shipping_cost, shipping_charged: data.shipping_charged, advertising_fee: data.advertising_fee, platform_fee: data.platform_fee, status: data.status, restock: data.restock, tracking_number: data.tracking_number, shipping_carrier: data.shipping_carrier, buyer_name: data.buyer_name, shipping_address_line1: data.shipping_address_line1, shipping_address_line2: data.shipping_address_line2, shipping_city: data.shipping_city, shipping_state: data.shipping_state, shipping_postal_code: data.shipping_postal_code, shipping_country: data.shipping_country, buyer_phone: data.buyer_phone, buyer_email: data.buyer_email, fulfillment_location_id: data.fulfillment_location_id ?? null },
             reason: form.reason.trim(),
           },
         });
@@ -485,7 +494,7 @@ export function EditSaleModal({ sale, onClose, onSuccess }: Props) {
           <Field label="Platform" required>
             <Select
               value={form.platform}
-              onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value as Platform, connection_id: "" }))}
+              onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value as Platform, connection_id: "", paid_into: "" }))}
             >
               {PLATFORMS.map((p) => (
                 <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
@@ -519,6 +528,14 @@ export function EditSaleModal({ sale, onClose, onSuccess }: Props) {
             </Select>
           </Field>
         )}
+
+        <PaidIntoField
+          platform={form.platform}
+          date={form.date}
+          value={form.paid_into}
+          onChange={(id) => set("paid_into", id)}
+          currentId={sale?.paid_into_account_id}
+        />
 
         {tracksStock && (
           <FulfillmentLocationField

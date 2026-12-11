@@ -282,6 +282,8 @@ export interface Sale {
   marketplace?: string | null;
   /** platform_connections.id the order came from (056). null/absent = Unassigned. */
   connection_id?: string | null;
+  /** Bank a direct (non-eBay/Amazon) sale was paid into (061 money_accounts.id). null/absent = none. */
+  paid_into_account_id?: string | null;
   /** Seller SKU / variation text from the platform order (059). null/absent = none. */
   sku?: string | null;
   variant_text?: string | null;

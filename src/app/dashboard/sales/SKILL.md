@@ -955,6 +955,12 @@ staleness in the `setFilter(key, value)` pattern this page already uses).
 - **`UNASSIGNED_ACCOUNT` (`__unassigned__`) must match the literal in 056's `get_sales_summary`** — the summary tiles get it straight through `salesFilterParams`, the table/export via `.is("connection_id", null)`.
 - **`state.integrations.accounts` is read by members, not `connections`** — `connections` is admin-only (RLS) and would be `[]` for an accountant. Before 056 is applied `accounts` is `[]`, so every account UI stays hidden.
 
+## Gotchas — Paid into bank (061)
+
+- `paid_into_account_id` is only for direct sales: the DB rejects it on an eBay/Amazon sale (`MONEY_SALE_PLATFORM_PAID`) because that money already reaches the bank via a payout. The trigger also fires on platform/date changes, so switching a sale with a bank to eBay fails — the modals clear the field when Platform changes.
+- Never send the key unconditionally: Edit sends it only when it differs from the saved value, so an Orders editor without Accounts edit can still save other fields (`MONEY_ACCOUNTS_ACCESS` fires only when it changes), and a tenant without 061 isn't hit by an unknown column.
+- Minimal file set: `_components/{Add,Edit}SaleModal.tsx`, `src/components/accounts/PaidIntoField.tsx`, `lib/utils/moneyAccounts.ts` (+ test), `accounts/_lib/accountErrors.ts` (+ test), migration 061.
+
 ## Gotchas — location filter (057)
 
 - **`SalesFilters.location`** (`"all"` default) → `p_location_id` in `salesFilterParams` → `.eq("fulfillment_location_id", …)` in `fetchSalesPage` and `handleExport`. The Location select renders when `useAdvancedInventory().active` and the tenant has locations, **or whenever `filters.location !== "all"`** (a `?location=` filter must stay visible and clearable even before/without advanced-inventory hydration). Its options come from `locationFilterOptions(locations, selected)` (`_components/fulfillmentLocation.ts`): active, non-dropship locations, plus the selected one even if inactive/dropship (suffixed "(inactive)"), plus an "Unknown location" placeholder for an id that matches nothing.
