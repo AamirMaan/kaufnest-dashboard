@@ -526,7 +526,7 @@ schemas, JWT refresh, RLS helper functions, `CREATE INDEX CONCURRENTLY`).
   replacements of `money_account_entries`, `get_platform_running_balance`,
   `get_account_ledger` and `get_account_balances` so the cost leaves the
   platform balance and lands on the chosen account as a `shipping` entry.
-  Not applied; see `SKILL.md`.
+  Applied and verified live 2026-12-18; see `SKILL.md`.
 
 ## Related code
 
