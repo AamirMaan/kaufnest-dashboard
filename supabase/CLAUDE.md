@@ -527,6 +527,14 @@ schemas, JWT refresh, RLS helper functions, `CREATE INDEX CONCURRENTLY`).
   `get_account_ledger` and `get_account_balances` so the cost leaves the
   platform balance and lands on the chosen account as a `shipping` entry.
   Applied and verified live 2026-12-18; see `SKILL.md`.
+- `migrations/063_shipping_paid_from_fixes.sql` —
+  `install_shipping_paid_from_fixes(schema)` (run on every tenant, called
+  from `provision_tenant_schema()` right after
+  `install_sale_shipping_paid_from`): Home card period `shippingFees` skip
+  labels paid from an account (`get_sales_overview`, re-wrapped behind 055's
+  guard), and the 061/062 opening-date checks run only when the account or
+  date changes, so unchanged eBay re-imports can't fail. Not applied; see
+  `SKILL.md`.
 
 ## Related code
 

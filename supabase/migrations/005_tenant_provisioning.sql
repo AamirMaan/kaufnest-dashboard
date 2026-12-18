@@ -1469,6 +1469,10 @@ BEGIN
   IF to_regprocedure('public.install_sale_shipping_paid_from(text)') IS NOT NULL THEN
     PERFORM public.install_sale_shipping_paid_from(schema_name);
   END IF;
+  -- Fixes on 061/062 (063): Home card period shipping, opening-date checks only on a change. After 062.
+  IF to_regprocedure('public.install_shipping_paid_from_fixes(text)') IS NOT NULL THEN
+    PERFORM public.install_shipping_paid_from_fixes(schema_name);
+  END IF;
 
   -- ── 10. Section permissions (055) ─────────────────────────
   -- Must run after every table/function above exists: it rewrites their

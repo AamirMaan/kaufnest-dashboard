@@ -965,7 +965,8 @@ staleness in the `setFilter(key, value)` pattern this page already uses).
 
 - `shipping_paid_from_account_id` says who paid `shipping_cost`. NULL keeps the old rule (eBay/Amazon balance pays it). Set, the platform's net skips the cost and the chosen bank/card/partner gets a `shipping` ledger entry, whatever the order's status. A platform account is refused (`MONEY_SHIPPING_FROM_PLATFORM`) — empty already means that.
 - Same send rule as Paid into: Add only when chosen, Edit only when it changed, so editors without Accounts edit and tenants without 062 aren't hit. The trigger also fires on a date change (opening-date check).
-- Home's eBay/Amazon card period "balance" (`get_sales_overview` `shippingFees`) still subtracts every order's shipping; its "still in account" figure and the Accounts ledger are right.
+- Home's eBay/Amazon card period "balance" (`get_sales_overview` `shippingFees`) skips self-paid shipping since 063, matching "still in account" and the Accounts ledger. The headline `fees` (Net Profit) still counts it.
+- The Paid into / Shipping paid from opening-date checks run only when the account or the date changes (063). The eBay review/import upsert always SETs `date`, so an always-on check made unchanged re-imports fail after an account's opening date was moved later.
 - Minimal file set: `_components/{Add,Edit}SaleModal.tsx`, `src/components/accounts/ShippingPaidFromField.tsx`, `lib/utils/moneyAccounts.ts` (+ test), `accounts/_lib/accountErrors.ts` (+ test), `accounts/_lib/ledgerRows.ts`, `types/index.ts` (`LedgerSource`), migration 062.
 
 ## Gotchas — location filter (057)
