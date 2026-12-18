@@ -517,7 +517,7 @@ schemas, JWT refresh, RLS helper functions, `CREATE INDEX CONCURRENTLY`).
   `install_money_accounts`): `sales.paid_into_account_id` for direct sales
   (not eBay/Amazon) paid straight into a bank, its validation trigger, and a
   replacement `money_account_entries` that counts those sales as bank money
-  in. Not applied; see `SKILL.md`.
+  in. Applied and verified live 2026-12-18; see `SKILL.md`.
 - `migrations/062_sales_shipping_paid_from.sql` —
   `install_sale_shipping_paid_from(schema)` (run on every tenant, called from
   `provision_tenant_schema()` right after `install_sale_paid_into`):
@@ -532,8 +532,9 @@ schemas, JWT refresh, RLS helper functions, `CREATE INDEX CONCURRENTLY`).
   from `provision_tenant_schema()` right after
   `install_sale_shipping_paid_from`): Home card period `shippingFees` skip
   labels paid from an account (`get_sales_overview`, re-wrapped behind 055's
-  guard), and the 061/062 opening-date checks run only when the account or
-  date changes, so unchanged eBay re-imports can't fail. Not applied; see
+  guard), and the 061/062 opening-date checks run only when the account
+  changes or a date change hides a shown entry, so eBay re-imports of rows
+  already before a moved opening date can't fail. Not applied; see
   `SKILL.md`.
 
 ## Related code

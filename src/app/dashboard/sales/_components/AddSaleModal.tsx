@@ -25,7 +25,7 @@ import { useAdvancedInventory } from "@/app/dashboard/inventory/_store/useAdvanc
 import { inventoryErrorMessage } from "@/lib/inventory/inventoryErrors";
 import { PaidIntoField } from "@/components/accounts/PaidIntoField";
 import { ShippingPaidFromField } from "@/components/accounts/ShippingPaidFromField";
-import { takesPaidInto } from "@/lib/utils/moneyAccounts";
+import { keepPaidInto, takesPaidInto } from "@/lib/utils/moneyAccounts";
 import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import type { Platform, Currency, Sale, Purchase, Product } from "@/types";
 
@@ -394,7 +394,7 @@ export function AddSaleModal({ open, onClose, onSuccess }: Props) {
             <Select
               value={form.platform}
               onChange={(e) =>
-                setForm((f) => ({ ...f, platform: e.target.value as Platform, connection_id: "", paid_into: "" }))
+                setForm((f) => ({ ...f, platform: e.target.value as Platform, connection_id: "", paid_into: keepPaidInto(f.paid_into, e.target.value) }))
               }
             >
               {PLATFORMS.map((p) => (

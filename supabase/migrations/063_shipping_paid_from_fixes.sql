@@ -17,8 +17,9 @@
 --    eBay review/import upsert always SETs date. Their opening-date check ran
 --    even when nothing changed, so moving a bank/card's opening date past an
 --    old order's date made every later re-import of that order raise — and
---    the batch upsert returned 500 for all orders. The check now runs only
---    when the account or the date actually changes.
+--    the batch upsert returned 500 for all orders. The check now runs when
+--    the account changes, or when a date change moves an entry the ledger
+--    shows to before the opening date — never for a row already before it.
 --
 -- public.install_shipping_paid_from_fixes(schema) does everything for ONE
 -- tenant schema; run on every tenant below and called by
@@ -41,9 +42,10 @@ AS $inst$
 DECLARE
   s text := schema_name;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema = s AND table_name = 'sales' AND column_name = 'shipping_paid_from_account_id') THEN
-    RAISE EXCEPTION 'install_shipping_paid_from_fixes(%): sales.shipping_paid_from_account_id missing, apply 062 first', s;
+  IF (SELECT count(*) FROM information_schema.columns
+      WHERE table_schema = s AND table_name = 'sales'
+        AND column_name IN ('paid_into_account_id', 'shipping_paid_from_account_id')) < 2 THEN
+    RAISE EXCEPTION 'install_shipping_paid_from_fixes(%): sales.paid_into_account_id / shipping_paid_from_account_id missing, apply 061 and 062 first', s;
   END IF;
 
   -- ── 1. Home card period line (053's body; shipping_fees skips self-paid labels) ──
@@ -126,10 +128,9 @@ BEGIN
   EXECUTE format($q$
     CREATE OR REPLACE FUNCTION %1$I.sales_validate_paid_into()
     RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = %1$I AS $f$
-    DECLARE acct money_accounts; v_changed boolean; v_redated boolean;
+    DECLARE acct money_accounts; v_changed boolean;
     BEGIN
       v_changed := TG_OP = 'INSERT' OR NEW.paid_into_account_id IS DISTINCT FROM OLD.paid_into_account_id;
-      v_redated := v_changed OR NEW.date IS DISTINCT FROM OLD.date;
       -- Setting or clearing the bank changes its balance: Accounts edit, like Paid from.
       -- Server-side callers (no auth.uid) are exempt.
       IF v_changed AND auth.uid() IS NOT NULL AND current_user_access('accounts') < 2
@@ -150,10 +151,12 @@ BEGIN
       IF NEW.platform IN ('ebay', 'amazon') THEN
         RAISE EXCEPTION 'MONEY_SALE_PLATFORM_PAID' USING ERRCODE = 'check_violation';
       END IF;
-      -- Entries before a bank's opening date are ignored by its ledger. Only checked when the
-      -- bank or the date changes (063): an unchanged re-import must not fail because the
-      -- bank's opening date was moved later.
-      IF v_redated AND acct.opening_date IS NOT NULL AND NEW.date < acct.opening_date THEN
+      -- Entries before a bank's opening date are ignored by its ledger (063): checked when the
+      -- bank changes, or when a date change would move an entry the ledger shows to before
+      -- the opening date. A row already before it (opening date moved later) re-saves fine,
+      -- so an eBay re-import of it can't fail the batch.
+      IF acct.opening_date IS NOT NULL AND NEW.date < acct.opening_date
+         AND (v_changed OR (NEW.date IS DISTINCT FROM OLD.date AND OLD.date >= acct.opening_date)) THEN
         RAISE EXCEPTION 'MONEY_SALE_BEFORE_OPENING' USING ERRCODE = 'check_violation';
       END IF;
       RETURN NEW;
@@ -164,10 +167,9 @@ BEGIN
   EXECUTE format($q$
     CREATE OR REPLACE FUNCTION %1$I.sales_validate_shipping_paid_from()
     RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = %1$I AS $f$
-    DECLARE acct money_accounts; v_changed boolean; v_redated boolean;
+    DECLARE acct money_accounts; v_changed boolean;
     BEGIN
       v_changed := TG_OP = 'INSERT' OR NEW.shipping_paid_from_account_id IS DISTINCT FROM OLD.shipping_paid_from_account_id;
-      v_redated := v_changed OR NEW.date IS DISTINCT FROM OLD.date;
       -- Setting or clearing it moves money between account balances: Accounts edit, like Paid from.
       -- Server-side callers (no auth.uid) are exempt.
       IF v_changed AND auth.uid() IS NOT NULL AND current_user_access('accounts') < 2
@@ -185,9 +187,9 @@ BEGIN
       IF v_changed AND acct.archived THEN
         RAISE EXCEPTION 'MONEY_ACCOUNT_ARCHIVED' USING ERRCODE = 'check_violation';
       END IF;
-      -- Entries before an account's opening date are ignored by its ledger. Only checked when
-      -- the account or the date changes (063), as for Paid into.
-      IF v_redated AND acct.opening_date IS NOT NULL AND NEW.date < acct.opening_date THEN
+      -- Entries before an account's opening date are ignored by its ledger: same rule as Paid into (063).
+      IF acct.opening_date IS NOT NULL AND NEW.date < acct.opening_date
+         AND (v_changed OR (NEW.date IS DISTINCT FROM OLD.date AND OLD.date >= acct.opening_date)) THEN
         RAISE EXCEPTION 'MONEY_SHIPPING_BEFORE_OPENING' USING ERRCODE = 'check_violation';
       END IF;
       RETURN NEW;

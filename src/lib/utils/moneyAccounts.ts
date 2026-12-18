@@ -55,6 +55,15 @@ export function takesPaidInto(platform: string): boolean {
 }
 
 /**
+ * "Paid into" after a platform switch: kept between direct platforms, cleared only when
+ * switching to eBay/Amazon. Clearing it on every switch sent `null` on save, and for a user
+ * without Accounts edit the 061 trigger then raised MONEY_ACCOUNTS_ACCESS for a field they never touched.
+ */
+export function keepPaidInto(current: string, nextPlatform: string): string {
+  return takesPaidInto(nextPlatform) ? current : "";
+}
+
+/**
  * "Paid into" banks for a direct sale: active banks whose opening date allows `date`
  * (061 raises MONEY_SALE_BEFORE_OPENING otherwise), plus the sale's current bank.
  */

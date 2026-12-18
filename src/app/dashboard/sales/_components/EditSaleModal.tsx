@@ -30,7 +30,7 @@ import { useAdvancedInventory } from "@/app/dashboard/inventory/_store/useAdvanc
 import { inventoryErrorMessage } from "@/lib/inventory/inventoryErrors";
 import { PaidIntoField } from "@/components/accounts/PaidIntoField";
 import { ShippingPaidFromField } from "@/components/accounts/ShippingPaidFromField";
-import { takesPaidInto } from "@/lib/utils/moneyAccounts";
+import { keepPaidInto, takesPaidInto } from "@/lib/utils/moneyAccounts";
 import { accountErrorMessage } from "@/app/dashboard/accounts/_lib/accountErrors";
 import { isTrackedByLedger } from "@/app/dashboard/inventory/_lib/advancedInventory";
 import type { Platform, Currency, Sale, Product, Purchase } from "@/types";
@@ -501,7 +501,7 @@ export function EditSaleModal({ sale, onClose, onSuccess }: Props) {
           <Field label="Platform" required>
             <Select
               value={form.platform}
-              onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value as Platform, connection_id: "", paid_into: "" }))}
+              onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value as Platform, connection_id: "", paid_into: keepPaidInto(f.paid_into, e.target.value) }))}
             >
               {PLATFORMS.map((p) => (
                 <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>

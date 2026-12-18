@@ -1,5 +1,5 @@
 import type { MoneyAccount } from "@/types";
-import { paidFromOptions, paidIntoOptions, pickDefaultPaidFrom, parseBalances, readLastPaidFrom, rememberPaidFrom, shippingPaidFromOptions, takesPaidInto } from "./moneyAccounts";
+import { keepPaidInto, paidFromOptions, paidIntoOptions, pickDefaultPaidFrom, parseBalances, readLastPaidFrom, rememberPaidFrom, shippingPaidFromOptions, takesPaidInto } from "./moneyAccounts";
 
 const acct = (id: string, name: string, kind: MoneyAccount["kind"], archived = false): MoneyAccount => ({
   id, name, kind, archived, platform: kind === "platform" ? "ebay" : null,
@@ -129,5 +129,19 @@ describe("shippingPaidFromOptions", () => {
   it("keeps the order's current account even if archived since", () => {
     expect(shippingPaidFromOptions(accounts, { date: "2026-06-01", currentId: "old" }).map((o) => o.value)).toContain("old");
     expect(shippingPaidFromOptions(accounts, { date: "2026-06-01" }).map((o) => o.value)).not.toContain("old");
+  });
+});
+
+describe("keepPaidInto", () => {
+  it("keeps the bank when switching between direct platforms", () => {
+    expect(keepPaidInto("b1", "etsy")).toBe("b1");
+    expect(keepPaidInto("b1", "other")).toBe("b1");
+  });
+  it("clears it when switching to eBay or Amazon", () => {
+    expect(keepPaidInto("b1", "ebay")).toBe("");
+    expect(keepPaidInto("b1", "amazon")).toBe("");
+  });
+  it("leaves an empty value empty", () => {
+    expect(keepPaidInto("", "etsy")).toBe("");
   });
 });
