@@ -534,8 +534,8 @@ schemas, JWT refresh, RLS helper functions, `CREATE INDEX CONCURRENTLY`).
   labels paid from an account (`get_sales_overview`, re-wrapped behind 055's
   guard), and the 061/062 opening-date checks run only when the account
   changes or a date change hides a shown entry, so eBay re-imports of rows
-  already before a moved opening date can't fail. Not applied; see
-  `SKILL.md`.
+  already before a moved opening date can't fail. Applied and verified live
+  2026-12-18; see `SKILL.md`.
 
 ## Related code
 
