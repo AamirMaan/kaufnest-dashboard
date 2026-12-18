@@ -1,5 +1,5 @@
 import type { MoneyAccount } from "@/types";
-import { paidFromOptions, pickDefaultPaidFrom, parseBalances, readLastPaidFrom, rememberPaidFrom } from "./moneyAccounts";
+import { keepPaidInto, paidFromOptions, paidIntoOptions, pickDefaultPaidFrom, parseBalances, readLastPaidFrom, rememberPaidFrom, shippingPaidFromOptions, takesPaidInto } from "./moneyAccounts";
 
 const acct = (id: string, name: string, kind: MoneyAccount["kind"], archived = false): MoneyAccount => ({
   id, name, kind, archived, platform: kind === "platform" ? "ebay" : null,
@@ -78,5 +78,70 @@ describe("rememberPaidFrom", () => {
     expect(readLastPaidFrom("expenses")).toBe("acc-1");
     rememberPaidFrom("expenses", "");
     expect(readLastPaidFrom("expenses")).toBeNull();
+  });
+});
+
+describe("takesPaidInto", () => {
+  it("is false for eBay and Amazon, whose money reaches a bank via payouts", () => {
+    expect(takesPaidInto("ebay")).toBe(false);
+    expect(takesPaidInto("amazon")).toBe(false);
+  });
+  it("is true for direct and other platforms", () => {
+    expect(takesPaidInto("other")).toBe(true);
+    expect(takesPaidInto("etsy")).toBe(true);
+  });
+});
+
+describe("paidIntoOptions", () => {
+  const banks = [
+    acct("b1", "Sparkasse", "bank"),
+    { ...acct("n26", "N26", "bank"), opening_date: "2026-05-20" },
+    acct("old", "Old bank", "bank", true),
+    acct("c1", "Visa", "credit_card"),
+  ];
+  it("lists only active banks, by name", () => {
+    expect(paidIntoOptions(banks, { date: "" }).map((o) => o.value)).toEqual(["n26", "b1"]);
+  });
+  it("drops banks whose opening date is after the sale date", () => {
+    expect(paidIntoOptions(banks, { date: "2026-05-19" }).map((o) => o.value)).toEqual(["b1"]);
+    expect(paidIntoOptions(banks, { date: "2026-05-20" }).map((o) => o.value)).toEqual(["n26", "b1"]);
+  });
+  it("keeps the sale's current bank even if archived since", () => {
+    expect(paidIntoOptions(banks, { date: "2026-06-01", currentId: "old" }).map((o) => o.value)).toContain("old");
+  });
+});
+
+describe("shippingPaidFromOptions", () => {
+  const accounts = [
+    ...ACCOUNTS,
+    { ...acct("n26", "N26", "bank"), opening_date: "2026-05-20" },
+  ];
+  it("lists active banks, cards and partners — never a platform (empty already means the platform)", () => {
+    expect(shippingPaidFromOptions(accounts, { date: "" }).map((o) => o.value)).toEqual(["n26", "b1", "c1", "p1"]);
+  });
+  it("labels each with its kind", () => {
+    expect(shippingPaidFromOptions(accounts, { date: "" }).find((o) => o.value === "c1")?.label).toBe("Visa · Credit card");
+  });
+  it("drops accounts whose opening date is after the order date", () => {
+    expect(shippingPaidFromOptions(accounts, { date: "2026-05-19" }).map((o) => o.value)).not.toContain("n26");
+    expect(shippingPaidFromOptions(accounts, { date: "2026-05-20" }).map((o) => o.value)).toContain("n26");
+  });
+  it("keeps the order's current account even if archived since", () => {
+    expect(shippingPaidFromOptions(accounts, { date: "2026-06-01", currentId: "old" }).map((o) => o.value)).toContain("old");
+    expect(shippingPaidFromOptions(accounts, { date: "2026-06-01" }).map((o) => o.value)).not.toContain("old");
+  });
+});
+
+describe("keepPaidInto", () => {
+  it("keeps the bank when switching between direct platforms", () => {
+    expect(keepPaidInto("b1", "etsy")).toBe("b1");
+    expect(keepPaidInto("b1", "other")).toBe("b1");
+  });
+  it("clears it when switching to eBay or Amazon", () => {
+    expect(keepPaidInto("b1", "ebay")).toBe("");
+    expect(keepPaidInto("b1", "amazon")).toBe("");
+  });
+  it("leaves an empty value empty", () => {
+    expect(keepPaidInto("", "etsy")).toBe("");
   });
 });

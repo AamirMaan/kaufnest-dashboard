@@ -955,6 +955,21 @@ staleness in the `setFilter(key, value)` pattern this page already uses).
 - **`UNASSIGNED_ACCOUNT` (`__unassigned__`) must match the literal in 056's `get_sales_summary`** — the summary tiles get it straight through `salesFilterParams`, the table/export via `.is("connection_id", null)`.
 - **`state.integrations.accounts` is read by members, not `connections`** — `connections` is admin-only (RLS) and would be `[]` for an accountant. Before 056 is applied `accounts` is `[]`, so every account UI stays hidden.
 
+## Gotchas — Paid into bank (061)
+
+- `paid_into_account_id` is only for direct sales: the DB rejects it on an eBay/Amazon sale (`MONEY_SALE_PLATFORM_PAID`) because that money already reaches the bank via a payout. The trigger also fires on platform/date changes, so switching a sale with a bank to eBay fails — the modals clear the field when Platform changes to eBay/Amazon (`keepPaidInto`).
+- Never send the key unconditionally: Edit sends it only when it differs from the saved value, so an Orders editor without Accounts edit can still save other fields (`MONEY_ACCOUNTS_ACCESS` fires only when it changes), and a tenant without 061 isn't hit by an unknown column.
+- Minimal file set: `_components/{Add,Edit}SaleModal.tsx`, `src/components/accounts/PaidIntoField.tsx`, `lib/utils/moneyAccounts.ts` (+ test), `accounts/_lib/accountErrors.ts` (+ test), migration 061.
+
+## Gotchas — Shipping paid from (062)
+
+- `shipping_paid_from_account_id` says who paid `shipping_cost`. NULL keeps the old rule (eBay/Amazon balance pays it). Set, the platform's net skips the cost and the chosen bank/card/partner gets a `shipping` ledger entry, whatever the order's status. A platform account is refused (`MONEY_SHIPPING_FROM_PLATFORM`) — empty already means that.
+- Same send rule as Paid into: Add only when chosen, Edit only when it changed, so editors without Accounts edit and tenants without 062 aren't hit. The trigger also fires on a date change (opening-date check).
+- Home's eBay/Amazon card period "balance" (`get_sales_overview` `shippingFees`) skips self-paid shipping since 063, matching "still in account" and the Accounts ledger. The headline `fees` (Net Profit) still counts it.
+- The Paid into / Shipping paid from opening-date checks run only when the account changes, or when a date change moves an entry the ledger shows to before the opening date (063). The eBay review/import upsert always SETs `date` (with the user's own login, so `auth.uid()` can't tell it apart), so an always-on check made re-imports of rows already before a later-moved opening date fail the batch.
+- Switching Platform keeps Paid into between direct platforms and clears it only for eBay/Amazon (`keepPaidInto`). Clearing on every switch made Edit send `null`, which needs Accounts edit, so a user without it got MONEY_ACCOUNTS_ACCESS for a field they never touched.
+- Minimal file set: `_components/{Add,Edit}SaleModal.tsx`, `src/components/accounts/ShippingPaidFromField.tsx`, `lib/utils/moneyAccounts.ts` (+ test), `accounts/_lib/accountErrors.ts` (+ test), `accounts/_lib/ledgerRows.ts`, `types/index.ts` (`LedgerSource`), migration 062.
+
 ## Gotchas — location filter (057)
 
 - **`SalesFilters.location`** (`"all"` default) → `p_location_id` in `salesFilterParams` → `.eq("fulfillment_location_id", …)` in `fetchSalesPage` and `handleExport`. The Location select renders when `useAdvancedInventory().active` and the tenant has locations, **or whenever `filters.location !== "all"`** (a `?location=` filter must stay visible and clearable even before/without advanced-inventory hydration). Its options come from `locationFilterOptions(locations, selected)` (`_components/fulfillmentLocation.ts`): active, non-dropship locations, plus the selected one even if inactive/dropship (suffixed "(inactive)"), plus an "Unknown location" placeholder for an id that matches nothing.

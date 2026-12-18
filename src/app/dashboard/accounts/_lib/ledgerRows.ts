@@ -2,7 +2,7 @@ import type { AccountLedger, LedgerRow, LedgerSource, MoneyMovementType } from "
 import { MOVEMENT_LABELS } from "./movementRules";
 
 export const SOURCE_LABELS: Record<LedgerSource, string> = {
-  movement: "Movement", payout: "Payout", expense: "Expense", purchase: "Purchase", sales: "Sales",
+  movement: "Movement", payout: "Payout", expense: "Expense", purchase: "Purchase", sales: "Sales", shipping: "Shipping",
 };
 
 const num = (v: unknown) => {
