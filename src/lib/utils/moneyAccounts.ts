@@ -72,7 +72,25 @@ export function paidIntoOptions(
     .map((a) => ({ value: a.id, label: a.name }));
 }
 
-const storageKey =(feature: "expenses" | "purchases") => `boughtopia.paidFrom.${feature}`;
+/**
+ * "Shipping paid from" accounts for an order (062): active banks, cards and partners whose
+ * opening date allows `date` (else MONEY_SHIPPING_BEFORE_OPENING), plus the order's current one.
+ * No platforms — leaving the field empty already means "paid through eBay/Amazon".
+ */
+export function shippingPaidFromOptions(
+  accounts: MoneyAccount[],
+  opts: { date: string; currentId?: string | null },
+): { value: string; label: string }[] {
+  return sortAccounts(
+    accounts.filter(
+      (a) =>
+        a.kind !== "platform" &&
+        (a.id === opts.currentId || (!a.archived && (!a.opening_date || !opts.date || opts.date >= a.opening_date))),
+    ),
+  ).map((a) => ({ value: a.id, label: `${a.name} · ${KIND_LABELS[a.kind]}` }));
+}
+
+const storageKey = (feature: "expenses" | "purchases") => `boughtopia.paidFrom.${feature}`;
 
 export function readLastPaidFrom(feature: "expenses" | "purchases"): string | null {
   if (typeof window === "undefined") return null;

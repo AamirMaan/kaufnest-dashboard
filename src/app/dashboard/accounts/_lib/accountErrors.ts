@@ -13,9 +13,11 @@ const CODES: [string, string][] = [
   ["MONEY_SALE_NOT_BANK", "A sale can only be paid into a bank account."],
   ["MONEY_SALE_PLATFORM_PAID", "eBay and Amazon sales reach your bank through payouts, so they can't be paid into a bank directly."],
   ["MONEY_SALE_BEFORE_OPENING", "That bank's opening date is after this sale's date, so it wouldn't show in the bank's balance. Pick another bank or leave it empty."],
+  ["MONEY_SHIPPING_FROM_PLATFORM", "Leave Shipping paid from empty when the label was paid through eBay or Amazon."],
+  ["MONEY_SHIPPING_BEFORE_OPENING", "That account's opening date is after this order's date, so the shipping wouldn't show in its balance. Pick another account or leave it empty."],
 ];
 
-/** Our own trigger codes (060, 061) become copy; anything else becomes `fallback` — never the raw Postgres text. */
+/** Our own trigger codes (060–062) become copy; anything else becomes `fallback` — never the raw Postgres text. */
 export function accountErrorMessage(err: { message?: string } | null | undefined, fallback: string): string {
   const msg = err?.message ?? "";
   return CODES.find(([code]) => msg.includes(code))?.[1] ?? fallback;

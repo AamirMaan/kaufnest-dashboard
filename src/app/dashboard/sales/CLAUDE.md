@@ -167,6 +167,14 @@ each with an order **status**, with add/edit/delete and PDF invoice generation.
   `sales_validate_paid_into` trigger). Changing Platform clears it. `MONEY_*`
   errors go through `accountErrorMessage` before `inventoryErrorMessage`.
   The sale then counts in that bank's balance (Accounts ledger).
+- **Shipping paid from (062)**: both modals render the shared
+  `ShippingPaidFromField` (`src/components/accounts/ShippingPaidFromField.tsx`)
+  under Shipping Cost/Charged in the Fees section, any platform, only with
+  Accounts: View (read-only below Edit). Options: active banks, cards and
+  partners whose opening date allows the order date
+  (`shippingPaidFromOptions`); empty = paid through the platform. Add sends
+  `shipping_paid_from_account_id` only when chosen, Edit only when it
+  changed; it is in the audit metadata.
 - `_components/GenerateLabelModal.tsx` (Task 6 of the shipping-label-generation
   plan, 2026-09-06) — two-step modal: `Props { sale: Sale | null; onClose;
   onSuccess(shipment: Shipment) }`, `sale` non-null means open. Step 1

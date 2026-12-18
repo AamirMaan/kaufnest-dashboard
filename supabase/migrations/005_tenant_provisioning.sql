@@ -1465,6 +1465,10 @@ BEGIN
   IF to_regprocedure('public.install_sale_paid_into(text)') IS NOT NULL THEN
     PERFORM public.install_sale_paid_into(schema_name);
   END IF;
+  -- Order shipping paid from a bank/card/partner (062). After 061: it replaces 061's money_account_entries.
+  IF to_regprocedure('public.install_sale_shipping_paid_from(text)') IS NOT NULL THEN
+    PERFORM public.install_sale_shipping_paid_from(schema_name);
+  END IF;
 
   -- ── 10. Section permissions (055) ─────────────────────────
   -- Must run after every table/function above exists: it rewrites their

@@ -518,6 +518,15 @@ schemas, JWT refresh, RLS helper functions, `CREATE INDEX CONCURRENTLY`).
   (not eBay/Amazon) paid straight into a bank, its validation trigger, and a
   replacement `money_account_entries` that counts those sales as bank money
   in. Not applied; see `SKILL.md`.
+- `migrations/062_sales_shipping_paid_from.sql` —
+  `install_sale_shipping_paid_from(schema)` (run on every tenant, called from
+  `provision_tenant_schema()` right after `install_sale_paid_into`):
+  `sales.shipping_paid_from_account_id` (bank/card/partner that paid the
+  label; NULL = through eBay/Amazon), its validation trigger, and
+  replacements of `money_account_entries`, `get_platform_running_balance`,
+  `get_account_ledger` and `get_account_balances` so the cost leaves the
+  platform balance and lands on the chosen account as a `shipping` entry.
+  Not applied; see `SKILL.md`.
 
 ## Related code
 

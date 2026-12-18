@@ -183,7 +183,7 @@ export interface AccountBalancesResult {
   unassigned_payouts: number;
 }
 
-export type LedgerSource = "movement" | "payout" | "expense" | "purchase" | "sales";
+export type LedgerSource = "movement" | "payout" | "expense" | "purchase" | "sales" | "shipping";
 
 export interface LedgerRow {
   key: string;
@@ -284,6 +284,8 @@ export interface Sale {
   connection_id?: string | null;
   /** Bank a direct (non-eBay/Amazon) sale was paid into (061 money_accounts.id). null/absent = none. */
   paid_into_account_id?: string | null;
+  /** Bank/card/partner that paid shipping_cost (062 money_accounts.id). null/absent = paid through the platform. */
+  shipping_paid_from_account_id?: string | null;
   /** Seller SKU / variation text from the platform order (059). null/absent = none. */
   sku?: string | null;
   variant_text?: string | null;

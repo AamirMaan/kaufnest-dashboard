@@ -961,6 +961,13 @@ staleness in the `setFilter(key, value)` pattern this page already uses).
 - Never send the key unconditionally: Edit sends it only when it differs from the saved value, so an Orders editor without Accounts edit can still save other fields (`MONEY_ACCOUNTS_ACCESS` fires only when it changes), and a tenant without 061 isn't hit by an unknown column.
 - Minimal file set: `_components/{Add,Edit}SaleModal.tsx`, `src/components/accounts/PaidIntoField.tsx`, `lib/utils/moneyAccounts.ts` (+ test), `accounts/_lib/accountErrors.ts` (+ test), migration 061.
 
+## Gotchas — Shipping paid from (062)
+
+- `shipping_paid_from_account_id` says who paid `shipping_cost`. NULL keeps the old rule (eBay/Amazon balance pays it). Set, the platform's net skips the cost and the chosen bank/card/partner gets a `shipping` ledger entry, whatever the order's status. A platform account is refused (`MONEY_SHIPPING_FROM_PLATFORM`) — empty already means that.
+- Same send rule as Paid into: Add only when chosen, Edit only when it changed, so editors without Accounts edit and tenants without 062 aren't hit. The trigger also fires on a date change (opening-date check).
+- Home's eBay/Amazon card period "balance" (`get_sales_overview` `shippingFees`) still subtracts every order's shipping; its "still in account" figure and the Accounts ledger are right.
+- Minimal file set: `_components/{Add,Edit}SaleModal.tsx`, `src/components/accounts/ShippingPaidFromField.tsx`, `lib/utils/moneyAccounts.ts` (+ test), `accounts/_lib/accountErrors.ts` (+ test), `accounts/_lib/ledgerRows.ts`, `types/index.ts` (`LedgerSource`), migration 062.
+
 ## Gotchas — location filter (057)
 
 - **`SalesFilters.location`** (`"all"` default) → `p_location_id` in `salesFilterParams` → `.eq("fulfillment_location_id", …)` in `fetchSalesPage` and `handleExport`. The Location select renders when `useAdvancedInventory().active` and the tenant has locations, **or whenever `filters.location !== "all"`** (a `?location=` filter must stay visible and clearable even before/without advanced-inventory hydration). Its options come from `locationFilterOptions(locations, selected)` (`_components/fulfillmentLocation.ts`): active, non-dropship locations, plus the selected one even if inactive/dropship (suffixed "(inactive)"), plus an "Unknown location" placeholder for an id that matches nothing.
